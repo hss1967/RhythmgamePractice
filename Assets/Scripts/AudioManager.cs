@@ -1,0 +1,58 @@
+using UnityEngine;
+using FMODUnity;
+using FMOD.Studio;
+
+public class AudioManager : MonoBehaviour
+{
+    public static AudioManager Instance { get; private set; }
+
+    [Header("FMOD Settings")]
+    public EventReference songEvent; // 인스펙터에서 FMOD 음악 이벤트 선택
+
+    public double SongTime { get; private set; }
+    public bool IsPlaying { get; private set; }
+
+    private EventInstance songInstance;
+
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    public void StartSong()
+    {
+        if (songEvent.IsNull)
+        {
+            Debug.LogError("FMOD songEvent가 할당되지 않았습니다.");
+            return;
+        }
+
+        songInstance = RuntimeManager.CreateInstance(songEvent);
+        songInstance.start();
+        IsPlaying = true;
+    }
+
+    private void Update()
+    {
+        if (!IsPlaying) return;
+
+        // FMOD 타임라인 위치(ms)를 초(sec) 단위로 변환
+        songInstance.getTimelinePosition(out int timelineMs);
+        SongTime = timelineMs / 1000.0;
+    }
+
+    public void StopSong()
+    {
+        if (IsPlaying)
+        {
+            songInstance.stop(FMOD.Studio.STOP_MODE.IMMEDIATE);
+            songInstance.release();
+            IsPlaying = false;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        StopSong();
+    }
+}
