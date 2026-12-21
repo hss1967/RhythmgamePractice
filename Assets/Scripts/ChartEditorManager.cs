@@ -35,6 +35,7 @@ public class ChartEditorManager : MonoBehaviour
 
     [Header("UI")]
     public TMP_Dropdown songDropdown;
+    public TMP_InputField chartNameInput; // 채보 이름 입력칸 (연결 안 해도 자동 번호로 저장됨)
     public Slider timelineSlider;
     public TMP_Text statusText;
 
@@ -119,6 +120,12 @@ public class ChartEditorManager : MonoBehaviour
         }
 
         UpdateStatusUI();
+    }
+    // [메인 메뉴] 버튼: FMOD 음원 정리 후 메뉴 씬으로 이동
+    public void ReturnToMenu()
+    {
+        ReleaseCurrentSong();
+        SceneManager.LoadScene("MenuScene");
     }
 
     private void ReleaseCurrentSong()
@@ -319,6 +326,7 @@ public class ChartEditorManager : MonoBehaviour
     }
 
     // [저장 버튼] JSON 파일로 출력
+    // [저장 버튼] 노래별 폴더에 JSON 파일로 출력
     public void SaveChartToJson()
     {
         if (currentSong == null) return;
@@ -334,20 +342,29 @@ public class ChartEditorManager : MonoBehaviour
         };
 
         string json = JsonUtility.ToJson(chart, true);
-        string folderPath = Path.Combine(Application.streamingAssetsPath, "Charts");
-        if (!Directory.Exists(folderPath))
-            Directory.CreateDirectory(folderPath);
 
-        string filePath = Path.Combine(folderPath, $"{currentSong.songTitle}.json");
+        // Assets/StreamingAssets/Charts/[노래이름]/ 폴더 생성
+        string songFolderPath = Path.Combine(Application.streamingAssetsPath, "Charts", currentSong.songTitle);
+        if (!Directory.Exists(songFolderPath))
+            Directory.CreateDirectory(songFolderPath);
+
+        // 채보 이름 결정 (입력칸이 비어 있으면 Chart_1, Chart_2... 자동 생성)
+        string chartName = (chartNameInput != null && !string.IsNullOrWhiteSpace(chartNameInput.text))
+            ? chartNameInput.text.Trim()
+            : GetNextAutoChartName(songFolderPath);
+
+        string filePath = Path.Combine(songFolderPath, $"{chartName}.json");
         File.WriteAllText(filePath, json);
 
         Debug.Log($"채보 저장 완료: {filePath}");
     }
-    // [메인 메뉴] 버튼: FMOD 음원 정리 후 메뉴 씬으로 이동
-    public void ReturnToMenu()
+
+    private string GetNextAutoChartName(string folderPath)
     {
-        ReleaseCurrentSong();
-        SceneManager.LoadScene("MenuScene");
+        int num = 1;
+        while (File.Exists(Path.Combine(folderPath, $"Chart_{num}.json")))
+            num++;
+        return $"Chart_{num}";
     }
 }
     
