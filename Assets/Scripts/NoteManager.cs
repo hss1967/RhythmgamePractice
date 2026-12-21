@@ -1,177 +1,93 @@
-using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
-using UnityEngine.UI;
+using FMOD.Studio;
+using FMODUnity;
 
 public class NoteManager : MonoBehaviour
 {
-    [Header("Prefabs & References")]
-    public GameObject notePrefab;
+    [Header("Playfield References")]
+    public Transform[] lanes = new Transform[4]; // Lane_0 ~ Lane_3
     public Transform judgeLine;
-    public Transform[] lanes = new Transform[4];      // Lane_0 ~ Lane_3
-    public GameObject[] keyBeams = new GameObject[4]; // KeyBeam_0 ~ KeyBeam_3
-
-    // [추가 1] 레인별 노트 스프라이트 변수
-    [Header("Note Sprites")]
-    public Sprite blueNoteSprite;   // 외곽 레인 (0, 3번 / D, K)
-    public Sprite yellowNoteSprite; // 중앙 레인 (1, 2번 / F, J)
-
-    [Header("UI")]
-    public Text scoreText;
-    public Text comboText;
-    public Text judgementText;
+    public GameObject notePrefab;                // Note_Sample
+    public Sprite blueNoteSprite;                // BNote_0
+    public Sprite yellowNoteSprite;              // YNote_0
 
     [Header("Gameplay Settings")]
-    public float noteSpeed = 8f;       // 노트 낙하 속도
-    public float spawnLeadTime = 1.5f; // 판정 몇 초 전에 화면 위에서 생성할지
+    public float noteSpeed = 10f;
+    public float spawnLeadTime = 2.0f; // 판정선 도달 몇 초 전에 노트를 생성할지
 
-    [Header("Judgement Windows (Seconds)")]
-    public float perfectWindow = 0.05f;
-    public float greatWindow = 0.10f;
-    public float goodWindow = 0.15f;
-
-    private KeyCode[] keys = { KeyCode.D, KeyCode.F, KeyCode.J, KeyCode.K };
-
-    private struct NoteData
-    {
-        public int lane;
-        public double time;
-    }
-
-    private Queue<NoteData> chartQueue = new Queue<NoteData>();
-    private List<Note>[] activeNotes = new List<Note>[4];
-
-    private int score = 0;
-    private int combo = 0;
-
-    private void Awake()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            activeNotes[i] = new List<Note>();
-        }
-    }
+    private ChartData currentChart;
+    private int nextNoteIndex = 0;
+    private EventInstance songInstance;
+    private bool isPlaying = false;
 
     private void Start()
     {
-        GenerateTestChart(120f, 32); // 120 BPM, 32개 테스트 노트 생성
-        UpdateUI("READY");
-        AudioManager.Instance.StartSong();
+        LoadAndStartChart();
+    }
+
+    private void OnDestroy()
+    {
+        if (songInstance.isValid())
+        {
+            songInstance.stop(FMOD.Studio.STOP_MODE.IMMEDIATE);
+            songInstance.release();
+        }
+    }
+
+    private void LoadAndStartChart()
+    {
+        if (string.IsNullOrEmpty(GameSession.selectedChartPath) || !File.Exists(GameSession.selectedChartPath))
+        {
+            Debug.LogWarning("선택된 JSON 채보 파일이 없습니다.");
+            return;
+        }
+
+        string json = File.ReadAllText(GameSession.selectedChartPath);
+        currentChart = JsonUtility.FromJson<ChartData>(json);
+        nextNoteIndex = 0;
+
+        if (!GameSession.selectedFmodEvent.IsNull)
+        {
+            songInstance = RuntimeManager.CreateInstance(GameSession.selectedFmodEvent);
+            songInstance.start();
+        }
+
+        isPlaying = true;
     }
 
     private void Update()
     {
-        if (!AudioManager.Instance.IsPlaying) return;
+        if (!isPlaying || currentChart == null || !songInstance.isValid()) return;
 
-        double songTime = AudioManager.Instance.SongTime;
+        songInstance.getTimelinePosition(out int posMs);
+        double currentTime = posMs / 1000.0;
 
-        SpawnNotes(songTime);
-        HandleInput(songTime);
-        CheckMissedNotes(songTime);
-    }
-
-    // 테스트용 120 BPM 계단/랜덤 패턴 생성
-    private void GenerateTestChart(float bpm, int noteCount)
-    {
-        double beatInterval = 60.0 / bpm;
-        for (int i = 0; i < noteCount; i++)
+        // 현재 시간 + 미리 생성할 시간(spawnLeadTime) 안에 들어온 노트 스폰
+        while (nextNoteIndex < currentChart.notes.Count &&
+               currentChart.notes[nextNoteIndex].time <= currentTime + spawnLeadTime)
         {
-            chartQueue.Enqueue(new NoteData
-            {
-                lane = i % 4, // 0, 1, 2, 3 반복 계단
-                time = 1.0 + i * beatInterval
-            });
+            SpawnNote(currentChart.notes[nextNoteIndex], currentTime);
+            nextNoteIndex++;
         }
     }
 
-    private void SpawnNotes(double songTime)
+    private void SpawnNote(NoteData data, double currentTime)
     {
-        while (chartQueue.Count > 0 && chartQueue.Peek().time <= songTime + spawnLeadTime)
+        if (data.lane < 0 || data.lane >= lanes.Length) return;
+
+        // 판정선 기준 정확한 높이에 생성
+        float spawnY = judgeLine.position.y + (float)(data.time - currentTime) * noteSpeed;
+        Vector3 spawnPos = new Vector3(lanes[data.lane].position.x, spawnY, 0f);
+
+        GameObject obj = Instantiate(notePrefab, spawnPos, Quaternion.identity);
+
+        // 레인별 색상 적용 (0, 3: 파랑 / 1, 2: 노랑)
+        SpriteRenderer sr = obj.GetComponent<SpriteRenderer>();
+        if (sr != null)
         {
-            NoteData data = chartQueue.Dequeue();
-            Vector3 spawnPos = new Vector3(lanes[data.lane].position.x, 10f, 0f);
-            GameObject obj = Instantiate(notePrefab, spawnPos, Quaternion.identity);
-
-            // [추가 2] 레인 번호에 따라 노트 스프라이트 및 레이어 순서 지정
-            SpriteRenderer sr = obj.GetComponent<SpriteRenderer>();
-            if (sr != null)
-            {
-                //0, 3번 레인: 파랑 / 1, 2번 레인: 노랑
-                sr.sprite = (data.lane == 0 || data.lane == 3) ? blueNoteSprite : yellowNoteSprite;
-                sr.sortingOrder = 1; // 기어(-1)보다 앞에 표시
-            }
-
-            Note note = obj.GetComponent<Note>();
-            note.Init(data.lane, data.time, judgeLine.position.y, noteSpeed);
-            activeNotes[data.lane].Add(note);
+            sr.sprite = (data.lane == 0 || data.lane == 3) ? blueNoteSprite : yellowNoteSprite;
+            sr.sortingOrder = 1;
         }
-    }
-
-    private void HandleInput(double songTime)
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            // 키빔 표시
-            if (keyBeams[i] != null)
-            {
-                keyBeams[i].SetActive(Input.GetKey(keys[i]));
-            }
-
-            // 키를 누른 순간 판정
-            if (Input.GetKeyDown(keys[i]))
-            {
-                JudgeLane(i, songTime);
-            }
-        }
-    }
-
-    private void JudgeLane(int lane, double songTime)
-    {
-        if (activeNotes[lane].Count == 0) return;
-
-        Note targetNote = activeNotes[lane][0];
-        double diff = System.Math.Abs(targetNote.targetTime - songTime);
-
-        if (diff <= perfectWindow)
-        {
-            ApplyJudgement(lane, targetNote, "PERFECT", 300, true);
-        }
-        else if (diff <= greatWindow)
-        {
-            ApplyJudgement(lane, targetNote, "GREAT", 200, true);
-        }
-        else if (diff <= goodWindow)
-        {
-            ApplyJudgement(lane, targetNote, "GOOD", 100, true);
-        }
-        // goodWindow보다 멀리 있는 노트는 무시 (헛입력 방지)
-    }
-
-    private void CheckMissedNotes(double songTime)
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            while (activeNotes[i].Count > 0 && songTime - activeNotes[i][0].targetTime > goodWindow)
-            {
-                Note missedNote = activeNotes[i][0];
-                ApplyJudgement(i, missedNote, "MISS", 0, false);
-            }
-        }
-    }
-
-    private void ApplyJudgement(int lane, Note note, string judgeText, int addScore, bool keepCombo)
-    {
-        activeNotes[lane].Remove(note);
-        Destroy(note.gameObject);
-
-        score += addScore;
-        combo = keepCombo ? combo + 1 : 0;
-        UpdateUI(judgeText);
-    }
-
-    private void UpdateUI(string judgeText)
-    {
-        if (scoreText != null) scoreText.text = $"SCORE: {score}";
-        if (comboText != null) comboText.text = $"{combo} COMBO";
-        if (judgementText != null) judgementText.text = judgeText;
     }
 }
