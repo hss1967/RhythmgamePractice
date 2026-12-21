@@ -19,7 +19,7 @@ MonoBehaviour:
     Data3: 431204792
     Data4: -1033576386
   Banks:
-  - {fileID: 1874040392650503855}
+  - {fileID: -1272768908209990422}
   IsStream: 1
   Is3D: 0
   IsOneShot: 1
@@ -27,7 +27,7 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 160653
---- !u!114 &-743099400685810907
+--- !u!114 &-6779396605051293723
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -39,13 +39,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
   m_Name: bank:/Master.strings.bank
   m_EditorClassIdentifier: 
-  Path: "../../../\uBB38\uC11C/Rhythmtest/Build/Desktop/Master.strings.bank"
+  Path: Rhythmtest/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639332579067095809
+  lastModified: 639335177211639848
   FileSizes:
   - Name: Desktop
-    Value: 832
+    Value: 918
+  Exists: 1
+--- !u!114 &-1272768908209990422
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/Master.bank
+  m_EditorClassIdentifier: 
+  Path: Rhythmtest/Build/Desktop/Master.bank
+  Name: Master
+  StudioPath: bank:/Master
+  lastModified: 639335177211614730
+  FileSizes:
+  - Name: Desktop
+    Value: 4189248
   Exists: 1
 --- !u!114 &11400000
 MonoBehaviour:
@@ -60,21 +80,24 @@ MonoBehaviour:
   m_Name: FMODStudioCache
   m_EditorClassIdentifier: 
   EditorBanks:
-  - {fileID: -743099400685810907}
-  - {fileID: 1874040392650503855}
+  - {fileID: -6779396605051293723}
+  - {fileID: -1272768908209990422}
   EditorEvents:
   - {fileID: -7667284146547582506}
+  - {fileID: 7495511005855193234}
   EditorParameters: []
   MasterBanks:
-  - {fileID: 1874040392650503855}
+  - {fileID: -1272768908209990422}
   StringsBanks:
-  - {fileID: -743099400685810907}
+  - {fileID: -6779396605051293723}
   cacheVersion: 131861
-  cacheTime: 639332579067095809
+  cacheTime: 639335177211639848
   SerializableEventsDict:
   - key: "event:/Eno - STAR STATION - STARBOUND - 01 Milkyway Fantasia (feat. \u3061\u3087\u3053)"
     index: 0
---- !u!114 &1874040392650503855
+  - key: "event:/Eno - STAR STATION - STARBOUND - 02 Cosmic Sensation (feat. \u3053\u308D\u306D\u307D\u3061)"
+    index: 1
+--- !u!114 &7495511005855193234
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -83,14 +106,21 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
-  m_Name: bank:/Master.bank
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: "event:/Eno - STAR STATION - STARBOUND - 02 Cosmic Sensation (feat. \u3053\u308D\u306D\u307D\u3061)"
   m_EditorClassIdentifier: 
-  Path: "../../../\uBB38\uC11C/Rhythmtest/Build/Desktop/Master.bank"
-  Name: Master
-  StudioPath: bank:/Master
-  lastModified: 639332579067080746
-  FileSizes:
-  - Name: Desktop
-    Value: 2263392
-  Exists: 1
+  Path: "event:/Eno - STAR STATION - STARBOUND - 02 Cosmic Sensation (feat. \u3053\u308D\u306D\u307D\u3061)"
+  Guid:
+    Data1: 1152292872
+    Data2: 1106560248
+    Data3: 1163859589
+    Data4: 284328372
+  Banks:
+  - {fileID: -1272768908209990422}
+  IsStream: 1
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 138422

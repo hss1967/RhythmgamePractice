@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{ee66580d-e88a-418b-a20f-3e3307e12806}">
+		<property name="assetPath">
+			<value>Eno - STAR STATION - STARBOUND - 01 Milkyway Fantasia (feat. ちょこ).mp3</value>
+		</property>
+		<property name="isStreaming">
+			<value>true</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>160.65306122448979</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{14132ad6-dc56-4ec3-8bf6-8c231e1293d7}</destination>
+		</relationship>
+	</object>
+</objects>
