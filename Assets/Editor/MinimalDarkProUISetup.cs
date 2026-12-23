@@ -207,7 +207,41 @@ public static class MinimalDarkProUISetup
         hlg.spacing = 12f;
 
         var dNotes = MakeText("DetailNotes", dcPad.transform, font, "BPM 175   |   NOTES 533", 18, FontStyles.Normal, ColMuted, TextAlignmentOptions.MidlineLeft);
-        dNotes.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+        dNotes.gameObject.AddComponent<LayoutElement>().preferredHeight = 30f;
+
+        // Scroll Speed Control Row (BPM-independent)
+        var speedRow = new GameObject("SpeedControlRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        speedRow.transform.SetParent(dcPad.transform, false);
+        speedRow.GetComponent<LayoutElement>().preferredHeight = 42f;
+        var spHlg = speedRow.GetComponent<HorizontalLayoutGroup>();
+        spHlg.childControlWidth = true; spHlg.childControlHeight = true;
+        spHlg.childForceExpandWidth = false; spHlg.childForceExpandHeight = true;
+        spHlg.spacing = 10f;
+
+        var spLbl = MakeText("SpeedLabel", speedRow.transform, font, "노트 속도", 17, FontStyles.Bold, ColMuted, TextAlignmentOptions.MidlineLeft);
+        var spLblLe = spLbl.gameObject.AddComponent<LayoutElement>();
+        spLblLe.flexibleWidth = 1f;
+
+        var minusBtnGo = MakePanel("SpeedMinusBtn", speedRow.transform, ColBg);
+        minusBtnGo.AddComponent<LayoutElement>().preferredWidth = 46f;
+        AddHairlineOutline(minusBtnGo, ColBorder, 1.5f);
+        var minusBtn = minusBtnGo.AddComponent<Button>();
+        minusBtn.targetGraphic = minusBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(minusBtn.onClick, menuMgr.DecreaseScrollSpeed);
+        var minusTxt = MakeText("Label", minusBtnGo.transform, font, "-", 24, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        Stretch(minusTxt.rectTransform);
+
+        var speedValTxt = MakeText("SpeedValue", speedRow.transform, font, "8.0", 22, FontStyles.Bold, ColAccent, TextAlignmentOptions.Center);
+        speedValTxt.gameObject.AddComponent<LayoutElement>().preferredWidth = 72f;
+
+        var plusBtnGo = MakePanel("SpeedPlusBtn", speedRow.transform, ColBg);
+        plusBtnGo.AddComponent<LayoutElement>().preferredWidth = 46f;
+        AddHairlineOutline(plusBtnGo, ColBorder, 1.5f);
+        var plusBtn = plusBtnGo.AddComponent<Button>();
+        plusBtn.targetGraphic = plusBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(plusBtn.onClick, menuMgr.IncreaseScrollSpeed);
+        var plusTxt = MakeText("Label", plusBtnGo.transform, font, "+", 24, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        Stretch(plusTxt.rectTransform);
 
         var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
         spacer.transform.SetParent(dcPad.transform, false);
@@ -254,6 +288,7 @@ public static class MinimalDarkProUISetup
         menuMgr.detailTitleText = dTitle;
         menuMgr.detailArtistText = dArtist;
         menuMgr.detailNotesText = dNotes;
+        menuMgr.speedValueText = speedValTxt;
         menuMgr.footerInfoText = fLeft;
         menuMgr.playButton = songPlayBtn;
         menuMgr.songDropdown = null;
@@ -401,7 +436,7 @@ public static class MinimalDarkProUISetup
         lcRt.anchorMin = new Vector2(0.5f, 0.5f); lcRt.anchorMax = new Vector2(0.5f, 0.5f);
         lcRt.pivot = new Vector2(1f, 0.5f);
         lcRt.anchoredPosition = new Vector2(-515, 0);
-        lcRt.sizeDelta = new Vector2(260, 404);
+        lcRt.sizeDelta = new Vector2(260, 444);
         AddHairlineOutline(leftCard, ColBorder, 1.5f);
 
         var leftInner = new GameObject("Inner", typeof(RectTransform), typeof(VerticalLayoutGroup));
@@ -447,6 +482,12 @@ public static class MinimalDarkProUISetup
         var hudGreatCnt = MakeStatRow("GreatRow", leftInner.transform, font, "GREAT", colGreat);
         var hudGoodCnt  = MakeStatRow("GoodRow",  leftInner.transform, font, "GOOD",  colGood);
         var hudMissCnt  = MakeStatRow("MissRow",  leftInner.transform, font, "MISS",  colMiss);
+
+        var speedDiv = MakePanel("SpeedDivider", leftInner.transform, ColBorder);
+        speedDiv.AddComponent<LayoutElement>().preferredHeight = 1.5f;
+
+        var hudSpeed = MakeText("HudSpeed", leftInner.transform, font, $"SPEED {GameSession.NoteScrollSpeed:F1}", 16, FontStyles.Bold, ColMuted, TextAlignmentOptions.MidlineLeft);
+        hudSpeed.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
 
         // ==================== 2. RIGHT CHARACTER PORTRAIT CARD ====================
         EnsureSpriteImport("Assets/Sprite/character_normal.png");
@@ -510,7 +551,7 @@ public static class MinimalDarkProUISetup
         noteMgr.hudGreatCountText = hudGreatCnt;
         noteMgr.hudGoodCountText = hudGoodCnt;
         noteMgr.hudMissCountText = hudMissCnt;
-        noteMgr.hudSpeedText = null;
+        noteMgr.hudSpeedText = hudSpeed;
         noteMgr.hudShiftStateText = null;
         noteMgr.characterPortraitImage = portraitImg;
         noteMgr.mikuNormalSprite = charNormal;

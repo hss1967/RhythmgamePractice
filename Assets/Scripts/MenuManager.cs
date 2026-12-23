@@ -38,6 +38,7 @@ public class MenuManager : MonoBehaviour
     public TMP_Text detailTitleText;
     public TMP_Text detailArtistText;
     public TMP_Text detailNotesText;
+    public TMP_Text speedValueText;
     public TMP_Text footerInfoText;
     public Button playButton;
 
@@ -73,15 +74,39 @@ public class MenuManager : MonoBehaviour
         if (songDropdown != null)
             songDropdown.onValueChanged.AddListener(OnSongSelected);
 
+        UpdateSpeedText();
         ShowMainMenu();
     }
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && songSelectPanel != null && songSelectPanel.activeSelf)
+        if (songSelectPanel != null && songSelectPanel.activeSelf)
         {
-            ShowMainMenu();
+            if (Input.GetKeyDown(KeyCode.Escape))
+                ShowMainMenu();
+            else if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.DownArrow))
+                DecreaseScrollSpeed();
+            else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.UpArrow))
+                IncreaseScrollSpeed();
         }
+    }
+
+    public void DecreaseScrollSpeed()
+    {
+        GameSession.AdjustScrollSpeed(-GameSession.ScrollSpeedStep);
+        UpdateSpeedText();
+    }
+
+    public void IncreaseScrollSpeed()
+    {
+        GameSession.AdjustScrollSpeed(GameSession.ScrollSpeedStep);
+        UpdateSpeedText();
+    }
+
+    private void UpdateSpeedText()
+    {
+        if (speedValueText != null)
+            speedValueText.text = $"{GameSession.NoteScrollSpeed:F1}";
     }
 
     // [플레이] 버튼: 노래 선택창 열기
@@ -89,6 +114,7 @@ public class MenuManager : MonoBehaviour
     {
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (songSelectPanel != null) songSelectPanel.SetActive(true);
+        UpdateSpeedText();
         RefreshSongList();
     }
 

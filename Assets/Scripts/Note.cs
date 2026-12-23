@@ -46,6 +46,19 @@ public class Note : MonoBehaviour
         UpdatePosition();
     }
 
+    public void SetSpeed(float newSpeed)
+    {
+        noteSpeed = Mathf.Max(0.5f, newSpeed);
+        if (IsLongNote && !IsHolding && bodyTransform != null)
+        {
+            float sy = Mathf.Max(0.0001f, Mathf.Abs(transform.lossyScale.y));
+            Vector3 bs = bodyTransform.localScale;
+            bs.y = (float)(duration * noteSpeed) / sy;
+            bodyTransform.localScale = bs;
+        }
+        UpdatePosition();
+    }
+
     private void BuildLongNoteVisuals(int lane, Color? customAccentColor)
     {
         SpriteRenderer headSr = GetComponent<SpriteRenderer>();

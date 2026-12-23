@@ -140,6 +140,10 @@ public class NoteManager : MonoBehaviour
                 keyBeams[i].SetActive(false);
         }
 
+        // 사용자가 지정한 BPM 무관 고정 스크롤 속도 적용
+        noteSpeed = GameSession.NoteScrollSpeed;
+        UpdateSpawnLeadTime();
+
         if (hudSongTitleText != null)
             hudSongTitleText.text = string.IsNullOrEmpty(GameSession.selectedSongTitle) ? "TRACK" : GameSession.selectedSongTitle;
         if (hudDifficultyText != null)
@@ -210,6 +214,7 @@ public class NoteManager : MonoBehaviour
             return;
         }
 
+        UpdateSpeedInput();
         UpdateShiftInput();
         HandleKeyInput();
         UpdateJudgementFade();
@@ -229,6 +234,38 @@ public class NoteManager : MonoBehaviour
 
         UpdateHoldingNotes(currentTime);
         CheckMissedNotes(currentTime);
+    }
+
+    private void UpdateSpawnLeadTime()
+    {
+        // 느린 속도에서도 노트가 화면 중간에 갑자기 뜨지 않고, 빠른 속도에서도 위쪽에서 자연스럽게 내려오도록 계산
+        spawnLeadTime = Mathf.Max(1.0f, 12.0f / Mathf.Max(1.0f, noteSpeed));
+    }
+
+    private void UpdateSpeedInput()
+    {
+        float delta = 0f;
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.DownArrow))
+            delta = -GameSession.ScrollSpeedStep;
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.UpArrow))
+            delta = GameSession.ScrollSpeedStep;
+
+        if (Mathf.Abs(delta) < 0.001f) return;
+
+        noteSpeed = GameSession.AdjustScrollSpeed(delta);
+        UpdateSpawnLeadTime();
+
+        // 이미 화면에 내려오고 있는 노트들에도 즉시 새 속도 반영
+        for (int lane = 0; lane < TotalLanes; lane++)
+        {
+            foreach (var n in activeNotes[lane])
+                if (n != null) n.SetSpeed(noteSpeed);
+            if (holdingNotes[lane] != null)
+                holdingNotes[lane].SetSpeed(noteSpeed);
+        }
+
+        if (hudSpeedText != null)
+            hudSpeedText.text = $"SPEED {noteSpeed:F1}";
     }
 
     private void UpdateShiftInput()
