@@ -449,12 +449,12 @@ public static class MinimalDarkProUISetup
         var hudMissCnt  = MakeStatRow("MissRow",  leftInner.transform, font, "MISS",  colMiss);
 
         // ==================== 2. RIGHT CHARACTER PORTRAIT CARD ====================
-        EnsureSpriteImport("Assets/Sprite/miku_normal.png");
-        EnsureSpriteImport("Assets/Sprite/miku_weak.png");
-        EnsureSpriteImport("Assets/Sprite/miku_laugh.png");
-        var mikuNormal = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/miku_normal.png");
-        var mikuWeak   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/miku_weak.png");
-        var mikuLaugh  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/miku_laugh.png");
+        EnsureSpriteImport("Assets/Sprite/character_normal.png");
+        EnsureSpriteImport("Assets/Sprite/character_weak.png");
+        EnsureSpriteImport("Assets/Sprite/character_laugh.png");
+        var charNormal = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/character_normal.png");
+        var charWeak   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/character_weak.png");
+        var charLaugh  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/character_laugh.png");
 
         var charCard = MakePanel("RightCharacterCard", canvas.transform, ColHudCard);
         var ccRt = charCard.GetComponent<RectTransform>();
@@ -470,7 +470,7 @@ public static class MinimalDarkProUISetup
         pRt.anchorMin = Vector2.zero; pRt.anchorMax = Vector2.one;
         pRt.offsetMin = new Vector2(12, 12); pRt.offsetMax = new Vector2(-12, -12);
         var portraitImg = portraitGo.GetComponent<Image>();
-        portraitImg.sprite = mikuNormal;
+        portraitImg.sprite = charNormal;
         portraitImg.color = Color.white;
         portraitImg.preserveAspect = true;
         portraitImg.raycastTarget = false;
@@ -513,9 +513,9 @@ public static class MinimalDarkProUISetup
         noteMgr.hudSpeedText = null;
         noteMgr.hudShiftStateText = null;
         noteMgr.characterPortraitImage = portraitImg;
-        noteMgr.mikuNormalSprite = mikuNormal;
-        noteMgr.mikuWeakSprite = mikuWeak;
-        noteMgr.mikuLaughSprite = mikuLaugh;
+        noteMgr.mikuNormalSprite = charNormal;
+        noteMgr.mikuWeakSprite = charWeak;
+        noteMgr.mikuLaughSprite = charLaugh;
         noteMgr.scoreText = null;
         noteMgr.comboText = null;
         noteMgr.judgementText = null;
