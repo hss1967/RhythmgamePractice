@@ -1,0 +1,590 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
+using TMPro;
+
+public static class MinimalDarkProUISetup
+{
+    private static readonly Color ColBg       = new Color(0.067f, 0.075f, 0.094f, 1f); // #111318
+    private static readonly Color ColGameBg   = new Color(0.051f, 0.059f, 0.078f, 1f); // #0D0F14
+    private static readonly Color ColCard     = new Color(0.090f, 0.102f, 0.129f, 1f); // #171A21
+    private static readonly Color ColHudCard  = new Color(0.078f, 0.090f, 0.122f, 0.92f); // #14171F
+    private static readonly Color ColBorder   = new Color(0.149f, 0.169f, 0.212f, 1f); // #262B36
+    private static readonly Color ColAccent   = new Color(0.220f, 0.741f, 0.973f, 1f); // #38BDF8
+    private static readonly Color ColWhite    = new Color(0.973f, 0.980f, 0.988f, 1f); // #F8FAFC
+    private static readonly Color ColMuted    = new Color(0.580f, 0.639f, 0.722f, 1f); // #94A3B8
+    private static readonly Color ColDim      = new Color(0.392f, 0.455f, 0.545f, 1f); // #64748B
+    private static readonly Color ColDarkText = new Color(0.059f, 0.090f, 0.165f, 1f); // #0F172A
+
+    [MenuItem("Tools/Rhythm Game/Apply Minimal Dark Pro UI")]
+    public static void ApplyAll()
+    {
+        ApplyMenuScene();
+        ApplyPlayScene();
+        EditorSceneManager.OpenScene("Assets/Scenes/MenuScene.unity", OpenSceneMode.Single);
+        Debug.Log("[MinimalDarkProUISetup] MenuScene & PlayScene updated to Minimal Dark Pro UI!");
+    }
+
+    public static void ApplyMenuScene()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/MenuScene.unity", OpenSceneMode.Single);
+        if (Camera.main != null) Camera.main.backgroundColor = ColBg;
+
+        var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/A몬스터 SDF.asset");
+        var menuMgr = Object.FindObjectOfType<MenuManager>();
+        var canvas = Object.FindObjectOfType<Canvas>();
+        if (menuMgr == null || canvas == null)
+        {
+            Debug.LogError("[MinimalDarkProUISetup] MenuManager or Canvas not found in MenuScene.");
+            return;
+        }
+
+        ConfigureCanvasScaler(canvas);
+
+        for (int i = canvas.transform.childCount - 1; i >= 0; i--)
+            Object.DestroyImmediate(canvas.transform.GetChild(i).gameObject);
+
+        // ==================== 1. MAIN MENU PANEL ====================
+        var mainPanel = MakePanel("MainMenuPanel", canvas.transform, ColBg);
+        Stretch(mainPanel.GetComponent<RectTransform>());
+
+        var mainBox = MakePanel("CenterContainer", mainPanel.transform, Color.clear);
+        var mainBoxRt = mainBox.GetComponent<RectTransform>();
+        mainBoxRt.anchorMin = new Vector2(0.5f, 0.5f);
+        mainBoxRt.anchorMax = new Vector2(0.5f, 0.5f);
+        mainBoxRt.sizeDelta = new Vector2(640, 440);
+
+        var titleTmp = MakeText("TitleText", mainBox.transform, font, "연습용리듬게임", 64, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        titleTmp.characterSpacing = 4f;
+        var titleRt = titleTmp.rectTransform;
+        titleRt.anchorMin = new Vector2(0, 0.68f); titleRt.anchorMax = new Vector2(1, 0.96f);
+        titleRt.offsetMin = Vector2.zero; titleRt.offsetMax = Vector2.zero;
+
+        var subTmp = MakeText("SubtitleText", mainBox.transform, font, "4K RHYTHM PRACTICE", 20, FontStyles.Normal, ColMuted, TextAlignmentOptions.Center);
+        subTmp.characterSpacing = 6f;
+        var subRt = subTmp.rectTransform;
+        subRt.anchorMin = new Vector2(0, 0.55f); subRt.anchorMax = new Vector2(1, 0.67f);
+        subRt.offsetMin = Vector2.zero; subRt.offsetMax = Vector2.zero;
+
+        var accentLine = MakePanel("AccentLine", mainBox.transform, ColAccent);
+        var alRt = accentLine.GetComponent<RectTransform>();
+        alRt.anchorMin = new Vector2(0.5f, 0.5f); alRt.anchorMax = new Vector2(0.5f, 0.5f);
+        alRt.anchoredPosition = new Vector2(0, 8);
+        alRt.sizeDelta = new Vector2(84, 3);
+
+        var mainPlayBtnGo = MakePanel("PlayButton", mainBox.transform, ColWhite);
+        var mpRt = mainPlayBtnGo.GetComponent<RectTransform>();
+        mpRt.anchorMin = new Vector2(0.5f, 0.5f); mpRt.anchorMax = new Vector2(0.5f, 0.5f);
+        mpRt.anchoredPosition = new Vector2(0, -76);
+        mpRt.sizeDelta = new Vector2(300, 62);
+        var mainPlayBtn = mainPlayBtnGo.AddComponent<Button>();
+        mainPlayBtn.targetGraphic = mainPlayBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(mainPlayBtn.onClick, menuMgr.OpenSongSelect);
+        var mpTxt = MakeText("Label", mainPlayBtnGo.transform, font, "플레이", 24, FontStyles.Bold, ColDarkText, TextAlignmentOptions.Center);
+        Stretch(mpTxt.rectTransform);
+
+        var editorBtnGo = MakePanel("EditorButton", mainBox.transform, ColCard);
+        var ebRt = editorBtnGo.GetComponent<RectTransform>();
+        ebRt.anchorMin = new Vector2(0.5f, 0.5f); ebRt.anchorMax = new Vector2(0.5f, 0.5f);
+        ebRt.anchoredPosition = new Vector2(0, -154);
+        ebRt.sizeDelta = new Vector2(300, 52);
+        AddHairlineOutline(editorBtnGo, ColBorder, 1.5f);
+        var editorBtn = editorBtnGo.AddComponent<Button>();
+        editorBtn.targetGraphic = editorBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(editorBtn.onClick, menuMgr.OpenChartEditor);
+        var ebTxt = MakeText("Label", editorBtnGo.transform, font, "채보 만들기", 20, FontStyles.Normal, ColMuted, TextAlignmentOptions.Center);
+        Stretch(ebTxt.rectTransform);
+        editorBtnGo.SetActive(false);
+
+        // ==================== 2. SONG SELECT PANEL ====================
+        var songPanel = MakePanel("SongSelectPanel", canvas.transform, ColBg);
+        Stretch(songPanel.GetComponent<RectTransform>());
+
+        // Header Bar
+        var header = MakePanel("HeaderBar", songPanel.transform, Color.clear);
+        var hRt = header.GetComponent<RectTransform>();
+        hRt.anchorMin = new Vector2(0, 1); hRt.anchorMax = new Vector2(1, 1);
+        hRt.pivot = new Vector2(0.5f, 1);
+        hRt.anchoredPosition = new Vector2(0, -32);
+        hRt.sizeDelta = new Vector2(-160, 68);
+
+        var hTitle = MakeText("HeaderTitle", header.transform, font, "SONG SELECT", 22, FontStyles.Bold, ColMuted, TextAlignmentOptions.MidlineLeft);
+        hTitle.characterSpacing = 5f;
+        var htRt = hTitle.rectTransform;
+        htRt.anchorMin = new Vector2(0, 0); htRt.anchorMax = new Vector2(0.5f, 1);
+        htRt.offsetMin = Vector2.zero; htRt.offsetMax = Vector2.zero;
+
+        var backBtnGo = MakePanel("BackButton", header.transform, ColCard);
+        var bkRt = backBtnGo.GetComponent<RectTransform>();
+        bkRt.anchorMin = new Vector2(1, 0.5f); bkRt.anchorMax = new Vector2(1, 0.5f);
+        bkRt.pivot = new Vector2(1, 0.5f);
+        bkRt.sizeDelta = new Vector2(170, 42);
+        AddHairlineOutline(backBtnGo, ColBorder, 1.5f);
+        var backBtn = backBtnGo.AddComponent<Button>();
+        backBtn.targetGraphic = backBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(backBtn.onClick, menuMgr.ShowMainMenu);
+        var bkTxt = MakeText("Label", backBtnGo.transform, font, "ESC  뒤로가기", 16, FontStyles.Normal, ColMuted, TextAlignmentOptions.Center);
+        Stretch(bkTxt.rectTransform);
+
+        var headerLine = MakePanel("HeaderDivider", header.transform, ColBorder);
+        var hlRt = headerLine.GetComponent<RectTransform>();
+        hlRt.anchorMin = new Vector2(0, 0); hlRt.anchorMax = new Vector2(1, 0);
+        hlRt.pivot = new Vector2(0.5f, 0);
+        hlRt.sizeDelta = new Vector2(0, 1.5f);
+
+        // Center Content Area
+        var content = MakePanel("ContentArea", songPanel.transform, Color.clear);
+        var cRt = content.GetComponent<RectTransform>();
+        cRt.anchorMin = Vector2.zero; cRt.anchorMax = Vector2.one;
+        cRt.offsetMin = new Vector2(80, 96);
+        cRt.offsetMax = new Vector2(-80, -124);
+
+        // Left Column: Song List
+        var listWrap = MakePanel("SongListWrap", content.transform, Color.clear);
+        var lwRt = listWrap.GetComponent<RectTransform>();
+        lwRt.anchorMin = new Vector2(0, 0.1f); lwRt.anchorMax = new Vector2(0.56f, 0.9f);
+        lwRt.offsetMin = Vector2.zero; lwRt.offsetMax = Vector2.zero;
+
+        var listTopLine = MakePanel("TopDivider", listWrap.transform, ColBorder);
+        var ltlRt = listTopLine.GetComponent<RectTransform>();
+        ltlRt.anchorMin = new Vector2(0, 1); ltlRt.anchorMax = new Vector2(1, 1);
+        ltlRt.pivot = new Vector2(0.5f, 1);
+        ltlRt.sizeDelta = new Vector2(0, 1.5f);
+
+        var listContainer = new GameObject("SongListContainer", typeof(RectTransform), typeof(VerticalLayoutGroup));
+        listContainer.transform.SetParent(listWrap.transform, false);
+        var lcRt = listContainer.GetComponent<RectTransform>();
+        lcRt.anchorMin = Vector2.zero; lcRt.anchorMax = Vector2.one;
+        lcRt.offsetMin = Vector2.zero; lcRt.offsetMax = new Vector2(0, -2);
+        var vlg = listContainer.GetComponent<VerticalLayoutGroup>();
+        vlg.childControlWidth = true;
+        vlg.childControlHeight = true;
+        vlg.childForceExpandWidth = true;
+        vlg.childForceExpandHeight = false;
+        vlg.spacing = 0f;
+
+        // Right Column: Detail & Difficulty Card
+        var detailCard = MakePanel("DetailCard", content.transform, ColCard);
+        var dcRt = detailCard.GetComponent<RectTransform>();
+        dcRt.anchorMin = new Vector2(0.60f, 0.15f); dcRt.anchorMax = new Vector2(1f, 0.85f);
+        dcRt.offsetMin = Vector2.zero; dcRt.offsetMax = Vector2.zero;
+        AddHairlineOutline(detailCard, ColBorder, 2f);
+
+        var dcPad = new GameObject("Inner", typeof(RectTransform), typeof(VerticalLayoutGroup));
+        dcPad.transform.SetParent(detailCard.transform, false);
+        var dcpRt = dcPad.GetComponent<RectTransform>();
+        dcpRt.anchorMin = Vector2.zero; dcpRt.anchorMax = Vector2.one;
+        dcpRt.offsetMin = new Vector2(36, 32); dcpRt.offsetMax = new Vector2(-36, -32);
+        var dcVlg = dcPad.GetComponent<VerticalLayoutGroup>();
+        dcVlg.childControlWidth = true;
+        dcVlg.childControlHeight = true;
+        dcVlg.childForceExpandWidth = true;
+        dcVlg.childForceExpandHeight = false;
+        dcVlg.spacing = 18f;
+
+        var dTitle = MakeText("DetailTitle", dcPad.transform, font, "Milkyway Fantasia", 32, FontStyles.Bold, ColWhite, TextAlignmentOptions.MidlineLeft);
+        dTitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 46f;
+
+        var dArtist = MakeText("DetailArtist", dcPad.transform, font, "Eno (feat. ちょこ)", 18, FontStyles.Normal, ColMuted, TextAlignmentOptions.MidlineLeft);
+        dArtist.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+
+        var cardDiv = MakePanel("CardDivider", dcPad.transform, ColBorder);
+        cardDiv.AddComponent<LayoutElement>().preferredHeight = 1.5f;
+
+        var diffLabel = MakeText("DiffLabel", dcPad.transform, font, "난이도", 17, FontStyles.Bold, ColMuted, TextAlignmentOptions.MidlineLeft);
+        diffLabel.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+
+        var diffContainer = new GameObject("DifficultyButtonContainer", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        diffContainer.transform.SetParent(dcPad.transform, false);
+        diffContainer.GetComponent<LayoutElement>().preferredHeight = 48f;
+        var hlg = diffContainer.GetComponent<HorizontalLayoutGroup>();
+        hlg.childControlWidth = true;
+        hlg.childControlHeight = true;
+        hlg.childForceExpandWidth = true;
+        hlg.childForceExpandHeight = true;
+        hlg.spacing = 12f;
+
+        var dNotes = MakeText("DetailNotes", dcPad.transform, font, "BPM 175   |   NOTES 533", 18, FontStyles.Normal, ColMuted, TextAlignmentOptions.MidlineLeft);
+        dNotes.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+
+        var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
+        spacer.transform.SetParent(dcPad.transform, false);
+        spacer.GetComponent<LayoutElement>().flexibleHeight = 1f;
+
+        var songPlayBtnGo = MakePanel("PlayButton", dcPad.transform, ColWhite);
+        songPlayBtnGo.AddComponent<LayoutElement>().preferredHeight = 58f;
+        var songPlayBtn = songPlayBtnGo.AddComponent<Button>();
+        songPlayBtn.targetGraphic = songPlayBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(songPlayBtn.onClick, menuMgr.PlaySelectedChart);
+        var spTxt = MakeText("Label", songPlayBtnGo.transform, font, "플레이", 22, FontStyles.Bold, ColDarkText, TextAlignmentOptions.Center);
+        Stretch(spTxt.rectTransform);
+
+        // Footer Bar
+        var footer = MakePanel("FooterBar", songPanel.transform, Color.clear);
+        var fRt = footer.GetComponent<RectTransform>();
+        fRt.anchorMin = new Vector2(0, 0); fRt.anchorMax = new Vector2(1, 0);
+        fRt.pivot = new Vector2(0.5f, 0);
+        fRt.anchoredPosition = new Vector2(0, 24);
+        fRt.sizeDelta = new Vector2(-160, 48);
+
+        var footerLine = MakePanel("FooterDivider", footer.transform, ColBorder);
+        var flRt = footerLine.GetComponent<RectTransform>();
+        flRt.anchorMin = new Vector2(0, 1); flRt.anchorMax = new Vector2(1, 1);
+        flRt.pivot = new Vector2(0.5f, 1);
+        flRt.sizeDelta = new Vector2(0, 1.5f);
+
+        var fLeft = MakeText("FooterInfo", footer.transform, font, "4K  ·  Milkyway Fantasia", 16, FontStyles.Normal, ColDim, TextAlignmentOptions.MidlineLeft);
+        var fltRt = fLeft.rectTransform;
+        fltRt.anchorMin = new Vector2(0, 0); fltRt.anchorMax = new Vector2(0.6f, 1);
+        fltRt.offsetMin = Vector2.zero; fltRt.offsetMax = Vector2.zero;
+
+        var fRight = MakeText("FooterKeys", footer.transform, font, "D   F   J   K", 16, FontStyles.Bold, ColDim, TextAlignmentOptions.MidlineRight);
+        var frtRt = fRight.rectTransform;
+        frtRt.anchorMin = new Vector2(0.6f, 0); frtRt.anchorMax = new Vector2(1, 1);
+        frtRt.offsetMin = Vector2.zero; frtRt.offsetMax = Vector2.zero;
+
+        // Wire MenuManager
+        menuMgr.mainMenuPanel = mainPanel;
+        menuMgr.songSelectPanel = songPanel;
+        menuMgr.uiFont = font;
+        menuMgr.songListContainer = listContainer.transform;
+        menuMgr.difficultyButtonContainer = diffContainer.transform;
+        menuMgr.detailTitleText = dTitle;
+        menuMgr.detailArtistText = dArtist;
+        menuMgr.detailNotesText = dNotes;
+        menuMgr.footerInfoText = fLeft;
+        menuMgr.playButton = songPlayBtn;
+        menuMgr.songDropdown = null;
+        menuMgr.chartDropdown = null;
+
+        if (menuMgr.songEvents.Count >= 1)
+        {
+            menuMgr.songEvents[0].displayTitle = "Milkyway Fantasia";
+            menuMgr.songEvents[0].artist = "Eno (feat. ちょこ)";
+            menuMgr.songEvents[0].bpm = 175;
+        }
+        if (menuMgr.songEvents.Count >= 2)
+        {
+            menuMgr.songEvents[1].displayTitle = "Cosmic Sensation";
+            menuMgr.songEvents[1].artist = "Eno (feat. ころねぽち)";
+            menuMgr.songEvents[1].bpm = 188;
+        }
+
+        mainPanel.SetActive(true);
+        songPanel.SetActive(false);
+
+        EditorUtility.SetDirty(menuMgr);
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+    }
+
+    [MenuItem("Tools/Rhythm Game/Apply PlayScene Gear-Docked UI")]
+    public static void ApplyPlayScene()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/PlayScene.unity", OpenSceneMode.Single);
+        if (Camera.main != null) Camera.main.backgroundColor = ColGameBg;
+
+        var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/A몬스터 SDF.asset");
+        var squareSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Square.png");
+        var noteMgr = Object.FindObjectOfType<NoteManager>();
+        var canvas = Object.FindObjectOfType<Canvas>();
+        if (noteMgr == null || canvas == null)
+        {
+            Debug.LogError("[MinimalDarkProUISetup] NoteManager or Canvas not found in PlayScene.");
+            return;
+        }
+
+        // ==================== 0. 4+2 SHIFT PLAYFIELD SETUP ====================
+        float laneStep = 1.455f;
+        float[] laneXs = { -3.6375f, -2.1825f, -0.7275f, 0.7275f, 2.1825f, 3.6375f };
+
+        GameObject playfield = GameObject.Find("--- Playfield ---");
+        if (playfield != null)
+        {
+            // ActiveGearFrame (moves left/right on shift)
+            Transform gearFrameTf = playfield.transform.Find("ActiveGearFrame");
+            if (gearFrameTf == null)
+            {
+                var gf = new GameObject("ActiveGearFrame");
+                gf.transform.SetParent(playfield.transform, false);
+                gf.transform.position = Vector3.zero;
+                gearFrameTf = gf.transform;
+            }
+            else
+            {
+                gearFrameTf.position = Vector3.zero;
+            }
+
+            // Reparent GearBackground, KeyBeams, JudgeLine into ActiveGearFrame (preserving world pos)
+            string[] movableNames = { "GearBackground", "KeyBeams", "JudgeLine" };
+            foreach (var mName in movableNames)
+            {
+                Transform found = playfield.transform.Find(mName) ?? gearFrameTf.Find(mName);
+                if (found != null && found.parent != gearFrameTf)
+                    found.SetParent(gearFrameTf, true);
+            }
+
+            // Align KeyBeam_0..3 to center 4 lanes inside ActiveGearFrame
+            Transform kbParent = gearFrameTf.Find("KeyBeams");
+            if (kbParent != null)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    Transform kb = kbParent.Find($"KeyBeam_{i}");
+                    if (kb != null)
+                    {
+                        Vector3 p = kb.position;
+                        p.x = laneXs[i + 1];
+                        kb.position = p;
+                    }
+                }
+            }
+
+            // Static SideTracks behind ActiveGearFrame (Left Red, Right Blue)
+            Transform sideTracks = playfield.transform.Find("SideTracks");
+            if (sideTracks != null) Object.DestroyImmediate(sideTracks.gameObject);
+            var stObj = new GameObject("SideTracks");
+            stObj.transform.SetParent(playfield.transform, false);
+
+            CreateSideTrack("LeftSideTrack", stObj.transform, squareSprite, laneXs[0], new Color(0.937f, 0.267f, 0.267f, 0.11f));
+            CreateSideTrack("RightSideTrack", stObj.transform, squareSprite, laneXs[5], new Color(0.231f, 0.510f, 0.965f, 0.11f));
+
+            // Ensure 6 Lanes (Lane_0 ~ Lane_5) under Lanes
+            Transform lanesParent = playfield.transform.Find("Lanes");
+            if (lanesParent == null)
+            {
+                var lp = new GameObject("Lanes");
+                lp.transform.SetParent(playfield.transform, false);
+                lanesParent = lp.transform;
+            }
+
+            Transform[] sixLanes = new Transform[6];
+            for (int i = 0; i < 6; i++)
+            {
+                Transform lt = lanesParent.Find($"Lane_{i}");
+                if (lt == null)
+                {
+                    var lo = new GameObject($"Lane_{i}");
+                    lo.transform.SetParent(lanesParent, false);
+                    lt = lo.transform;
+                }
+                lt.position = new Vector3(laneXs[i], 5f, 0f);
+                sixLanes[i] = lt;
+            }
+
+            noteMgr.activeGearFrame = gearFrameTf;
+            noteMgr.lanes = sixLanes;
+            noteMgr.laneStepWidth = laneStep;
+            noteMgr.sideNoteSprite = squareSprite;
+
+            // Ensure new side note PNGs are imported as Single Sprites and assign them
+            EnsureSpriteImport("Assets/Sprite/RNote.png");
+            EnsureSpriteImport("Assets/Sprite/SideBNote.png");
+            noteMgr.redSideNoteSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/RNote.png");
+            noteMgr.blueSideNoteSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/SideBNote.png");
+        }
+
+        ConfigureCanvasScaler(canvas);
+
+        for (int i = canvas.transform.childCount - 1; i >= 0; i--)
+            Object.DestroyImmediate(canvas.transform.GetChild(i).gameObject);
+
+        Color colGreat = new Color(0.290f, 0.871f, 0.502f, 1f); // #4ADE80
+        Color colGood  = new Color(0.980f, 0.800f, 0.082f, 1f); // #FACC15
+        Color colMiss  = new Color(0.973f, 0.443f, 0.443f, 1f); // #F87171
+
+        // ==================== 1. LEFT DOCKED STATS CARD (outside 6-lane track) ====================
+        var leftCard = MakePanel("LeftDockedCard", canvas.transform, ColHudCard);
+        var lcRt = leftCard.GetComponent<RectTransform>();
+        lcRt.anchorMin = new Vector2(0.5f, 0.5f); lcRt.anchorMax = new Vector2(0.5f, 0.5f);
+        lcRt.pivot = new Vector2(1f, 0.5f);
+        lcRt.anchoredPosition = new Vector2(-515, 0);
+        lcRt.sizeDelta = new Vector2(260, 404);
+        AddHairlineOutline(leftCard, ColBorder, 1.5f);
+
+        var leftInner = new GameObject("Inner", typeof(RectTransform), typeof(VerticalLayoutGroup));
+        leftInner.transform.SetParent(leftCard.transform, false);
+        var liRt = leftInner.GetComponent<RectTransform>();
+        liRt.anchorMin = Vector2.zero; liRt.anchorMax = Vector2.one;
+        liRt.offsetMin = new Vector2(22, 22); liRt.offsetMax = new Vector2(-22, -22);
+        var liVlg = leftInner.GetComponent<VerticalLayoutGroup>();
+        liVlg.childControlWidth = true; liVlg.childControlHeight = true;
+        liVlg.childForceExpandWidth = true; liVlg.childForceExpandHeight = false;
+        liVlg.spacing = 6f;
+
+        var scoreLbl = MakeText("ScoreLabel", leftInner.transform, font, "SCORE", 14, FontStyles.Bold, ColDim, TextAlignmentOptions.MidlineLeft);
+        scoreLbl.characterSpacing = 3f;
+        scoreLbl.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
+
+        var hudScore = MakeText("HudScore", leftInner.transform, font, "0", 36, FontStyles.Bold, ColWhite, TextAlignmentOptions.MidlineLeft);
+        hudScore.gameObject.AddComponent<LayoutElement>().preferredHeight = 46f;
+
+        var accSpacer = new GameObject("Spacer1", typeof(RectTransform), typeof(LayoutElement));
+        accSpacer.transform.SetParent(leftInner.transform, false);
+        accSpacer.GetComponent<LayoutElement>().preferredHeight = 6f;
+
+        var accLbl = MakeText("AccLabel", leftInner.transform, font, "ACCURACY", 14, FontStyles.Bold, ColDim, TextAlignmentOptions.MidlineLeft);
+        accLbl.characterSpacing = 3f;
+        accLbl.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
+
+        var hudAcc = MakeText("HudAccuracy", leftInner.transform, font, "100.00%", 26, FontStyles.Bold, ColAccent, TextAlignmentOptions.MidlineLeft);
+        hudAcc.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
+
+        var divSpacer1 = new GameObject("Spacer2", typeof(RectTransform), typeof(LayoutElement));
+        divSpacer1.transform.SetParent(leftInner.transform, false);
+        divSpacer1.GetComponent<LayoutElement>().preferredHeight = 8f;
+
+        var leftDiv = MakePanel("Divider", leftInner.transform, ColBorder);
+        leftDiv.AddComponent<LayoutElement>().preferredHeight = 1.5f;
+
+        var divSpacer2 = new GameObject("Spacer3", typeof(RectTransform), typeof(LayoutElement));
+        divSpacer2.transform.SetParent(leftInner.transform, false);
+        divSpacer2.GetComponent<LayoutElement>().preferredHeight = 8f;
+
+        var hudPerfCnt  = MakeStatRow("PerfRow",  leftInner.transform, font, "PERF",  ColAccent);
+        var hudGreatCnt = MakeStatRow("GreatRow", leftInner.transform, font, "GREAT", colGreat);
+        var hudGoodCnt  = MakeStatRow("GoodRow",  leftInner.transform, font, "GOOD",  colGood);
+        var hudMissCnt  = MakeStatRow("MissRow",  leftInner.transform, font, "MISS",  colMiss);
+
+        // (RightDockedCard removed per user request)
+
+        // ==================== 3. CENTER COMBO & JUDGEMENT OVERLAY ====================
+        var comboNum = MakeText("HudComboNumber", canvas.transform, font, "0", 78, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        var cnRt = comboNum.rectTransform;
+        cnRt.anchorMin = new Vector2(0.5f, 0.5f); cnRt.anchorMax = new Vector2(0.5f, 0.5f);
+        cnRt.anchoredPosition = new Vector2(0, 150);
+        cnRt.sizeDelta = new Vector2(400, 96);
+
+        var comboLbl = MakeText("HudComboLabel", canvas.transform, font, "COMBO", 18, FontStyles.Bold, ColMuted, TextAlignmentOptions.Center);
+        comboLbl.characterSpacing = 6f;
+        var clRt = comboLbl.rectTransform;
+        clRt.anchorMin = new Vector2(0.5f, 0.5f); clRt.anchorMax = new Vector2(0.5f, 0.5f);
+        clRt.anchoredPosition = new Vector2(0, 96);
+        clRt.sizeDelta = new Vector2(300, 30);
+
+        var judgeTxt = MakeText("HudJudgement", canvas.transform, font, "", 34, FontStyles.Bold, ColAccent, TextAlignmentOptions.Center);
+        judgeTxt.characterSpacing = 4f;
+        var jRt = judgeTxt.rectTransform;
+        jRt.anchorMin = new Vector2(0.5f, 0.5f); jRt.anchorMax = new Vector2(0.5f, 0.5f);
+        jRt.anchoredPosition = new Vector2(0, 12);
+        jRt.sizeDelta = new Vector2(400, 56);
+
+        // Wire NoteManager
+        noteMgr.hudSongTitleText = null;
+        noteMgr.hudScoreText = hudScore;
+        noteMgr.hudAccuracyText = hudAcc;
+        noteMgr.hudDifficultyText = null;
+        noteMgr.hudTimeText = null;
+        noteMgr.hudProgressFill = null;
+        noteMgr.hudComboNumberText = comboNum;
+        noteMgr.hudComboLabelText = comboLbl;
+        noteMgr.hudJudgementText = judgeTxt;
+        noteMgr.hudPerfectCountText = hudPerfCnt;
+        noteMgr.hudGreatCountText = hudGreatCnt;
+        noteMgr.hudGoodCountText = hudGoodCnt;
+        noteMgr.hudMissCountText = hudMissCnt;
+        noteMgr.hudSpeedText = null;
+        noteMgr.hudShiftStateText = null;
+        noteMgr.scoreText = null;
+        noteMgr.comboText = null;
+        noteMgr.judgementText = null;
+
+        EditorUtility.SetDirty(noteMgr);
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log("[MinimalDarkProUISetup] PlayScene updated to 4+2 Shift Gear UI!");
+    }
+
+    private static void EnsureSpriteImport(string assetPath)
+    {
+        var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+        if (importer != null && importer.textureType != TextureImporterType.Sprite)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = 100f;
+            importer.SaveAndReimport();
+        }
+    }
+
+    private static void CreateSideTrack(string name, Transform parent, Sprite sprite, float xPos, Color color)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(xPos, 0f, 0f);
+        go.transform.localScale = new Vector3(0.567f, 3.94f, 1f); // ~1.45 x 10.09 world units
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = color;
+        sr.sortingOrder = -2;
+    }
+
+    private static TextMeshProUGUI MakeStatRow(string name, Transform parent, TMP_FontAsset font, string label, Color labelColor)
+    {
+        var row = new GameObject(name, typeof(RectTransform), typeof(LayoutElement));
+        row.transform.SetParent(parent, false);
+        row.GetComponent<LayoutElement>().preferredHeight = 30f;
+
+        var lbl = MakeText("Label", row.transform, font, label, 16, FontStyles.Bold, labelColor, TextAlignmentOptions.MidlineLeft);
+        var lRt = lbl.rectTransform;
+        lRt.anchorMin = new Vector2(0, 0); lRt.anchorMax = new Vector2(0.55f, 1);
+        lRt.offsetMin = Vector2.zero; lRt.offsetMax = Vector2.zero;
+
+        var val = MakeText("Value", row.transform, font, "0", 18, FontStyles.Bold, ColWhite, TextAlignmentOptions.MidlineRight);
+        var vRt = val.rectTransform;
+        vRt.anchorMin = new Vector2(0.55f, 0); vRt.anchorMax = new Vector2(1, 1);
+        vRt.offsetMin = Vector2.zero; vRt.offsetMax = Vector2.zero;
+
+        return val;
+    }
+
+    private static void ConfigureCanvasScaler(Canvas canvas)
+    {
+        var scaler = canvas.GetComponent<CanvasScaler>();
+        if (scaler == null) scaler = canvas.gameObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+    }
+
+    private static void Stretch(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+    }
+
+    private static GameObject MakePanel(string name, Transform parent, Color color)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(parent, false);
+        go.GetComponent<Image>().color = color;
+        return go;
+    }
+
+    private static void AddHairlineOutline(GameObject go, Color color, float dist)
+    {
+        var o = go.AddComponent<Outline>();
+        o.effectColor = color;
+        o.effectDistance = new Vector2(dist, -dist);
+    }
+
+    private static TextMeshProUGUI MakeText(string name, Transform parent, TMP_FontAsset font, string txt, float size, FontStyles style, Color color, TextAlignmentOptions align)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        go.transform.SetParent(parent, false);
+        var tmp = go.GetComponent<TextMeshProUGUI>();
+        if (font != null) tmp.font = font;
+        tmp.text = txt;
+        tmp.fontSize = size;
+        tmp.fontStyle = style;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+}

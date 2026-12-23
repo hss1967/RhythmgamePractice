@@ -7,7 +7,7 @@ public class AudioManager : MonoBehaviour
     public static AudioManager Instance { get; private set; }
 
     [Header("FMOD Settings")]
-    public EventReference songEvent; // ÀÎ½ºÆåÅÍ¿¡¼­ FMOD À½¾Ç ÀÌº¥Æ® ¼±ÅÃ
+    public EventReference songEvent; // ì¸ìŠ¤í™í„°ì—ì„œ FMOD ìŒì•… ì´ë²¤íŠ¸ ì„ íƒ
 
     public double SongTime { get; private set; }
     public bool IsPlaying { get; private set; }
@@ -23,10 +23,17 @@ public class AudioManager : MonoBehaviour
     {
         if (songEvent.IsNull)
         {
-            Debug.LogError("FMOD songEvent°¡ ÇÒ´çµÇÁö ¾Ê¾Ò½À´Ï´Ù.");
+            Debug.LogError("FMOD songEventê°€ í• ë‹¹ë˜ì§€ ì•Šì•˜ìŠµë‹ˆë‹¤.");
             return;
         }
 
+        if (songInstance.isValid())
+        {
+            songInstance.stop(FMOD.Studio.STOP_MODE.IMMEDIATE);
+            songInstance.release();
+        }
+
+        SongTime = 0.0;
         songInstance = RuntimeManager.CreateInstance(songEvent);
         songInstance.start();
         IsPlaying = true;
@@ -34,21 +41,21 @@ public class AudioManager : MonoBehaviour
 
     private void Update()
     {
-        if (!IsPlaying) return;
+        if (!IsPlaying || !songInstance.isValid()) return;
 
-        // FMOD Å¸ÀÓ¶óÀÎ À§Ä¡(ms)¸¦ ÃÊ(sec) ´ÜÀ§·Î º¯È¯
+        // FMOD íƒ€ì„ë¼ì¸ ìœ„ì¹˜(ms)ë¥¼ ì´ˆ(sec) ë‹¨ìœ„ë¡œ ë³€í™˜
         songInstance.getTimelinePosition(out int timelineMs);
         SongTime = timelineMs / 1000.0;
     }
 
     public void StopSong()
     {
-        if (IsPlaying)
+        if (songInstance.isValid())
         {
             songInstance.stop(FMOD.Studio.STOP_MODE.IMMEDIATE);
             songInstance.release();
-            IsPlaying = false;
         }
+        IsPlaying = false;
     }
 
     private void OnDestroy()

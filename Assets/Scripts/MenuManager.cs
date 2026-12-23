@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 using FMODUnity;
@@ -9,22 +10,63 @@ using FMODUnity;
 [Serializable]
 public class PlayableSongEntry
 {
-    public string songTitle;         // ø°µ≈Õø° µÓ∑œ«— Song Title∞˙ µø¿œ«œ∞‘ ¿‘∑¬
-    public EventReference fmodEvent; // «ÿ¥Á ∞Ó¿« FMOD ¿Ã∫•∆Æ
+    public string songTitle;         // Charts Ìè¥ÎçîÎ™ÖÍ≥º ÎèôÏùºÌïòÍ≤å ÏûÖÎ†• (Ïòà: "1Î≤à")
+    public string displayTitle;      // UI ÌëúÏãúÏö© Í≥° Ï†úÎ™© (ÎπÑÏñ¥ÏûàÏúºÎ©¥ songTitle ÏÇ¨Ïö©)
+    public string artist;            // ÏïÑÌã∞Ïä§Ìä∏Î™Ö
+    public int bpm;                  // ÌëúÏãúÏö© BPM (0Ïù¥Î©¥ Ï±ÑÎ≥¥ JSONÏóêÏÑú ÏûêÎèô ÏùΩÏùå)
+    public EventReference fmodEvent; // Ìï¥Îãπ Í≥°Ïùò FMOD Ïù¥Î≤§Ìä∏
+
+    public string GetDisplayTitle()
+    {
+        return string.IsNullOrEmpty(displayTitle) ? songTitle : displayTitle;
+    }
 }
 
 public class MenuManager : MonoBehaviour
 {
+    [Header("Feature Flags")]
+    public bool enableChartEditor = false;
+
     [Header("UI Panels")]
     public GameObject mainMenuPanel;
     public GameObject songSelectPanel;
 
-    [Header("Song Select UI")]
-    public TMP_Dropdown songDropdown;  // 1¥‹∞Ë: ≥Î∑° º±≈√ µÂ∑”¥ŸøÓ
-    public TMP_Dropdown chartDropdown; // 2¥‹∞Ë: º±≈√«— ≥Î∑°¿« √§∫∏ µÂ∑”¥ŸøÓ
+    [Header("Minimal Dark Pro UI")]
+    public TMP_FontAsset uiFont;
+    public Transform songListContainer;
+    public Transform difficultyButtonContainer;
+    public TMP_Text detailTitleText;
+    public TMP_Text detailArtistText;
+    public TMP_Text detailNotesText;
+    public TMP_Text footerInfoText;
+    public Button playButton;
+
+    [Header("Legacy Dropdown UI (Optional)")]
+    public TMP_Dropdown songDropdown;
+    public TMP_Dropdown chartDropdown;
+
+    [Header("Song Library")]
     public List<PlayableSongEntry> songEvents = new List<PlayableSongEntry>();
 
-    private List<string> currentChartPaths = new List<string>();
+    private static readonly string[] DifficultyOrder = { "easy", "normal", "hard", "expert", "master" };
+
+    private static readonly Color ColRowNormal = new Color(0.067f, 0.075f, 0.094f, 0f);
+    private static readonly Color ColRowSelected = new Color(0.110f, 0.125f, 0.161f, 1f);
+    private static readonly Color ColAccent = new Color(0.220f, 0.741f, 0.973f, 1f);       // #38BDF8
+    private static readonly Color ColTextBright = new Color(0.973f, 0.980f, 0.988f, 1f);   // #F8FAFC
+    private static readonly Color ColTextMuted = new Color(0.580f, 0.639f, 0.722f, 1f);    // #94A3B8
+    private static readonly Color ColTextDim = new Color(0.392f, 0.455f, 0.545f, 1f);      // #64748B
+    private static readonly Color ColBtnDark = new Color(0.067f, 0.075f, 0.094f, 1f);      // #111318
+    private static readonly Color ColBorder = new Color(0.149f, 0.169f, 0.212f, 1f);       // #262B36
+    private static readonly Color ColDarkText = new Color(0.043f, 0.055f, 0.078f, 1f);     // #0B0E14
+
+    private readonly List<string> currentChartPaths = new List<string>();
+    private readonly List<string> currentDiffNames = new List<string>();
+    private readonly List<GameObject> spawnedSongRows = new List<GameObject>();
+    private readonly List<GameObject> spawnedDiffButtons = new List<GameObject>();
+
+    private int selectedSongIndex = 0;
+    private int selectedChartIndex = 0;
 
     private void Start()
     {
@@ -34,68 +76,168 @@ public class MenuManager : MonoBehaviour
         ShowMainMenu();
     }
 
-    // [«√∑π¿Ã] πˆ∆∞: ≥Î∑° º±≈√√¢ ø≠±‚
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape) && songSelectPanel != null && songSelectPanel.activeSelf)
+        {
+            ShowMainMenu();
+        }
+    }
+
+    // [ÌîåÎ†àÏù¥] Î≤ÑÌäº: ÎÖ∏Îûò ÏÑ†ÌÉùÏ∞Ω Ïó¥Í∏∞
     public void OpenSongSelect()
     {
-        mainMenuPanel.SetActive(false);
-        songSelectPanel.SetActive(true);
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+        if (songSelectPanel != null) songSelectPanel.SetActive(true);
         RefreshSongList();
     }
 
-    // [µ⁄∑Œ∞°±‚] πˆ∆∞
+    // [Îí§Î°úÍ∞ÄÍ∏∞] Î≤ÑÌäº
     public void ShowMainMenu()
     {
-        mainMenuPanel.SetActive(true);
-        songSelectPanel.SetActive(false);
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+        if (songSelectPanel != null) songSelectPanel.SetActive(false);
     }
 
-    // [√§∫∏ ∏∏µÈ±‚] πˆ∆∞
+    // [Ï±ÑÎ≥¥ ÎßåÎì§Í∏∞] Î≤ÑÌäº
     public void OpenChartEditor()
     {
+        if (!enableChartEditor) return;
         SceneManager.LoadScene("ChartEditorScene");
     }
 
-    // 1¥‹∞Ë: µÓ∑œµ» ≥Î∑° ∏Ò∑œ √§øÏ±‚
+    // 1Îã®Í≥Ñ: Îì±Î°ùÎêú ÎÖ∏Îûò Î™©Î°ù Ï±ÑÏö∞Í∏∞
     private void RefreshSongList()
     {
-        if (songDropdown == null) return;
-
-        songDropdown.ClearOptions();
-        List<string> songTitles = new List<string>();
-
-        foreach (var song in songEvents)
-            songTitles.Add(song.songTitle);
-
-        if (songTitles.Count == 0)
+        if (songDropdown != null)
         {
-            songTitles.Add("µÓ∑œµ» ≥Î∑° æ¯¿Ω");
+            songDropdown.ClearOptions();
+            List<string> songTitles = new List<string>();
+            foreach (var song in songEvents)
+                songTitles.Add(song.GetDisplayTitle());
+
+            if (songTitles.Count == 0)
+                songTitles.Add("Îì±Î°ùÎêú ÎÖ∏Îûò ÏóÜÏùå");
+
             songDropdown.AddOptions(songTitles);
+            songDropdown.SetValueWithoutNotify(0);
+        }
+
+        if (songEvents.Count == 0)
+        {
+            RebuildSongRows();
             RefreshChartList("");
             return;
         }
 
-        songDropdown.AddOptions(songTitles);
-        songDropdown.SetValueWithoutNotify(0);
-
-        // √π π¯¬∞ ≥Î∑°¿« √§∫∏ ∏Ò∑œ ¡ÔΩ√ ∑ŒµÂ
-        OnSongSelected(0);
+        selectedSongIndex = Mathf.Clamp(selectedSongIndex, 0, songEvents.Count - 1);
+        RebuildSongRows();
+        OnSongSelected(selectedSongIndex);
     }
 
-    // ≥Î∑° µÂ∑”¥ŸøÓ ∞™¿Ã πŸ≤ ∂ß »£√‚
+    private void RebuildSongRows()
+    {
+        if (songListContainer == null) return;
+
+        foreach (var go in spawnedSongRows)
+            if (go != null) Destroy(go);
+        spawnedSongRows.Clear();
+
+        for (int i = 0; i < songEvents.Count; i++)
+        {
+            int idx = i;
+            PlayableSongEntry entry = songEvents[i];
+            bool isSelected = (i == selectedSongIndex);
+
+            GameObject row = new GameObject($"SongRow_{i}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            row.transform.SetParent(songListContainer, false);
+
+            LayoutElement le = row.GetComponent<LayoutElement>();
+            le.preferredHeight = 76f;
+            le.flexibleWidth = 1f;
+
+            Image bg = row.GetComponent<Image>();
+            bg.color = isSelected ? ColRowSelected : ColRowNormal;
+
+            Button btn = row.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.15f, 1.15f, 1.2f, 1f);
+            cb.pressedColor = new Color(0.9f, 0.9f, 0.95f, 1f);
+            btn.colors = cb;
+            btn.onClick.AddListener(() => OnSongSelected(idx));
+
+            // Left accent indicator bar
+            GameObject bar = new GameObject("AccentBar", typeof(RectTransform), typeof(Image));
+            bar.transform.SetParent(row.transform, false);
+            RectTransform barRt = bar.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0f, 0.2f);
+            barRt.anchorMax = new Vector2(0f, 0.8f);
+            barRt.pivot = new Vector2(0f, 0.5f);
+            barRt.anchoredPosition = new Vector2(14f, 0f);
+            barRt.sizeDelta = new Vector2(5f, 0f);
+            bar.GetComponent<Image>().color = isSelected ? ColAccent : new Color(0f, 0f, 0f, 0f);
+
+            // Title text
+            TMP_Text titleTxt = CreateText("Title", row.transform, entry.GetDisplayTitle(), 24, FontStyles.Bold, isSelected ? ColTextBright : ColTextMuted, TextAlignmentOptions.MidlineLeft);
+            RectTransform tRt = titleTxt.rectTransform;
+            tRt.anchorMin = new Vector2(0f, 0.45f);
+            tRt.anchorMax = new Vector2(0.76f, 0.92f);
+            tRt.offsetMin = new Vector2(34f, 0f);
+            tRt.offsetMax = new Vector2(-8f, 0f);
+
+            // Artist text
+            string artistStr = string.IsNullOrEmpty(entry.artist) ? entry.songTitle : entry.artist;
+            TMP_Text artistTxt = CreateText("Artist", row.transform, artistStr, 15, FontStyles.Normal, ColTextDim, TextAlignmentOptions.MidlineLeft);
+            RectTransform aRt = artistTxt.rectTransform;
+            aRt.anchorMin = new Vector2(0f, 0.1f);
+            aRt.anchorMax = new Vector2(0.76f, 0.48f);
+            aRt.offsetMin = new Vector2(34f, 0f);
+            aRt.offsetMax = new Vector2(-8f, 0f);
+
+            // BPM text
+            string bpmStr = entry.bpm > 0 ? $"{entry.bpm} BPM" : "";
+            TMP_Text bpmTxt = CreateText("BPM", row.transform, bpmStr, 17, FontStyles.Normal, isSelected ? ColTextBright : ColTextDim, TextAlignmentOptions.MidlineRight);
+            RectTransform bRt = bpmTxt.rectTransform;
+            bRt.anchorMin = new Vector2(0.74f, 0f);
+            bRt.anchorMax = new Vector2(1f, 1f);
+            bRt.offsetMin = new Vector2(0f, 0f);
+            bRt.offsetMax = new Vector2(-20f, 0f);
+
+            // Bottom hairline divider
+            GameObject div = new GameObject("Divider", typeof(RectTransform), typeof(Image));
+            div.transform.SetParent(row.transform, false);
+            RectTransform dRt = div.GetComponent<RectTransform>();
+            dRt.anchorMin = new Vector2(0f, 0f);
+            dRt.anchorMax = new Vector2(1f, 0f);
+            dRt.pivot = new Vector2(0.5f, 0f);
+            dRt.sizeDelta = new Vector2(0f, 1.5f);
+            div.GetComponent<Image>().color = ColBorder;
+
+            spawnedSongRows.Add(row);
+        }
+    }
+
+    // ÎÖ∏Îûò ÏÑ†ÌÉù Ïãú Ìò∏Ï∂ú
     public void OnSongSelected(int songIndex)
     {
         if (songIndex < 0 || songIndex >= songEvents.Count) return;
+        selectedSongIndex = songIndex;
+        selectedChartIndex = 0;
+
+        if (songDropdown != null)
+            songDropdown.SetValueWithoutNotify(songIndex);
+
+        RebuildSongRows();
         RefreshChartList(songEvents[songIndex].songTitle);
     }
 
-    // 2¥‹∞Ë: º±≈√«— ≥Î∑° ∆˙¥ı¿« .json ∆ƒ¿œ∏∏ ∫“∑Øø¿±‚
+    // 2Îã®Í≥Ñ: ÏÑ†ÌÉùÌïú ÎÖ∏Îûò Ìè¥ÎçîÏùò ÎÇúÏù¥ÎèÑ(.json) Î™©Î°ù Î∂àÎü¨Ïò§Í∏∞
     private void RefreshChartList(string songTitle)
     {
         currentChartPaths.Clear();
-        if (chartDropdown == null) return;
-        chartDropdown.ClearOptions();
-
-        List<string> options = new List<string>();
+        currentDiffNames.Clear();
 
         if (!string.IsNullOrEmpty(songTitle))
         {
@@ -103,32 +245,186 @@ public class MenuManager : MonoBehaviour
             if (Directory.Exists(songFolderPath))
             {
                 string[] files = Directory.GetFiles(songFolderPath, "*.json");
+                Array.Sort(files, CompareDifficultyFiles);
                 foreach (string file in files)
                 {
                     currentChartPaths.Add(file);
-                    options.Add(Path.GetFileNameWithoutExtension(file));
+                    currentDiffNames.Add(Path.GetFileNameWithoutExtension(file));
                 }
             }
         }
 
-        if (options.Count == 0)
-            options.Add("¿˙¿Âµ» √§∫∏ æ¯¿Ω");
+        bool hasCharts = currentChartPaths.Count > 0;
+        selectedChartIndex = hasCharts ? Mathf.Clamp(selectedChartIndex, 0, currentChartPaths.Count - 1) : -1;
 
-        chartDropdown.AddOptions(options);
-        chartDropdown.SetValueWithoutNotify(0);
+        if (chartDropdown != null)
+        {
+            chartDropdown.ClearOptions();
+            List<string> opts = hasCharts ? new List<string>(currentDiffNames) : new List<string> { "ÎÇúÏù¥ÎèÑ ÏóÜÏùå" };
+            chartDropdown.AddOptions(opts);
+            chartDropdown.SetValueWithoutNotify(0);
+            chartDropdown.interactable = hasCharts;
+        }
+
+        RebuildDifficultyButtons();
+        UpdateDetailPanel();
+
+        if (playButton != null)
+            playButton.interactable = hasCharts;
     }
 
-    // [∞‘¿” Ω√¿€] πˆ∆∞: º±≈√«— ≥Î∑° + √§∫∏∑Œ «√∑π¿Ã æ¿ ∑ŒµÂ
+    private void RebuildDifficultyButtons()
+    {
+        if (difficultyButtonContainer == null) return;
+
+        foreach (var go in spawnedDiffButtons)
+            if (go != null) Destroy(go);
+        spawnedDiffButtons.Clear();
+
+        if (currentDiffNames.Count == 0)
+        {
+            GameObject emptyGo = new GameObject("NoDiff", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            emptyGo.transform.SetParent(difficultyButtonContainer, false);
+            emptyGo.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            emptyGo.GetComponent<LayoutElement>().preferredHeight = 44f;
+            emptyGo.GetComponent<Image>().color = ColBtnDark;
+            TMP_Text txt = CreateText("Label", emptyGo.transform, "Ï±ÑÎ≥¥ ÏóÜÏùå", 17, FontStyles.Normal, ColTextDim, TextAlignmentOptions.Center);
+            StretchFull(txt.rectTransform);
+            spawnedDiffButtons.Add(emptyGo);
+            return;
+        }
+
+        for (int i = 0; i < currentDiffNames.Count; i++)
+        {
+            int idx = i;
+            bool isSel = (i == selectedChartIndex);
+
+            GameObject btnObj = new GameObject($"DiffBtn_{currentDiffNames[i]}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement), typeof(Outline));
+            btnObj.transform.SetParent(difficultyButtonContainer, false);
+
+            LayoutElement le = btnObj.GetComponent<LayoutElement>();
+            le.flexibleWidth = 1f;
+            le.preferredHeight = 44f;
+
+            Image bg = btnObj.GetComponent<Image>();
+            bg.color = isSel ? ColAccent : ColBtnDark;
+
+            Outline outline = btnObj.GetComponent<Outline>();
+            outline.effectColor = isSel ? ColAccent : ColBorder;
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Button btn = btnObj.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.onClick.AddListener(() => OnDifficultySelected(idx));
+
+            TMP_Text label = CreateText("Label", btnObj.transform, currentDiffNames[i].ToUpperInvariant(), 18, FontStyles.Bold, isSel ? ColDarkText : ColTextMuted, TextAlignmentOptions.Center);
+            StretchFull(label.rectTransform);
+
+            spawnedDiffButtons.Add(btnObj);
+        }
+    }
+
+    public void OnDifficultySelected(int chartIndex)
+    {
+        if (chartIndex < 0 || chartIndex >= currentChartPaths.Count) return;
+        selectedChartIndex = chartIndex;
+
+        if (chartDropdown != null)
+            chartDropdown.SetValueWithoutNotify(chartIndex);
+
+        RebuildDifficultyButtons();
+        UpdateDetailPanel();
+    }
+
+    private void UpdateDetailPanel()
+    {
+        if (selectedSongIndex < 0 || selectedSongIndex >= songEvents.Count) return;
+        PlayableSongEntry song = songEvents[selectedSongIndex];
+
+        if (detailTitleText != null)
+            detailTitleText.text = song.GetDisplayTitle();
+
+        if (detailArtistText != null)
+            detailArtistText.text = string.IsNullOrEmpty(song.artist) ? "" : song.artist;
+
+        if (footerInfoText != null)
+            footerInfoText.text = $"4K  ¬∑  {song.GetDisplayTitle()}";
+
+        if (detailNotesText != null)
+        {
+            if (selectedChartIndex >= 0 && selectedChartIndex < currentChartPaths.Count)
+            {
+                try
+                {
+                    string json = File.ReadAllText(currentChartPaths[selectedChartIndex]);
+                    ChartData data = JsonUtility.FromJson<ChartData>(json);
+                    int noteCnt = (data != null && data.notes != null) ? data.notes.Count : 0;
+                    int bpmVal = (data != null && data.bpm > 0) ? Mathf.RoundToInt(data.bpm) : song.bpm;
+                    detailNotesText.text = $"BPM {bpmVal}   |   NOTES {noteCnt}";
+                }
+                catch
+                {
+                    detailNotesText.text = "NOTES -";
+                }
+            }
+            else
+            {
+                detailNotesText.text = "ÏÑ†ÌÉù Í∞ÄÎä•Ìïú Ï±ÑÎ≥¥ ÏóÜÏùå";
+            }
+        }
+    }
+
+    private int CompareDifficultyFiles(string a, string b)
+    {
+        string nameA = Path.GetFileNameWithoutExtension(a).ToLowerInvariant();
+        string nameB = Path.GetFileNameWithoutExtension(b).ToLowerInvariant();
+        int idxA = Array.IndexOf(DifficultyOrder, nameA);
+        int idxB = Array.IndexOf(DifficultyOrder, nameB);
+        if (idxA >= 0 && idxB >= 0) return idxA.CompareTo(idxB);
+        if (idxA >= 0) return -1;
+        if (idxB >= 0) return 1;
+        return string.Compare(nameA, nameB, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // [ÌîåÎ†àÏù¥] Î≤ÑÌäº: ÏÑ†ÌÉùÌïú ÎÖ∏Îûò + ÎÇúÏù¥ÎèÑÎ°ú ÌîåÎ†àÏù¥ Ïî¨ Î°úÎìú
     public void PlaySelectedChart()
     {
         if (songEvents.Count == 0 || currentChartPaths.Count == 0) return;
 
-        int songIdx = songDropdown.value;
-        int chartIdx = chartDropdown.value;
+        int songIdx = (songListContainer != null) ? selectedSongIndex : (songDropdown != null ? songDropdown.value : 0);
+        int chartIdx = (difficultyButtonContainer != null) ? selectedChartIndex : (chartDropdown != null ? chartDropdown.value : 0);
+
+        if (songIdx < 0 || songIdx >= songEvents.Count || chartIdx < 0 || chartIdx >= currentChartPaths.Count)
+            return;
 
         GameSession.selectedFmodEvent = songEvents[songIdx].fmodEvent;
         GameSession.selectedChartPath = currentChartPaths[chartIdx];
+        GameSession.selectedSongTitle = songEvents[songIdx].GetDisplayTitle();
+        GameSession.selectedDifficulty = currentDiffNames[chartIdx].ToUpperInvariant();
 
-        SceneManager.LoadScene("SampleScene");
+        SceneManager.LoadScene("PlayScene");
+    }
+
+    private TMP_Text CreateText(string name, Transform parent, string text, float fontSize, FontStyles style, Color color, TextAlignmentOptions align)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        obj.transform.SetParent(parent, false);
+        TextMeshProUGUI tmp = obj.GetComponent<TextMeshProUGUI>();
+        if (uiFont != null) tmp.font = uiFont;
+        tmp.text = text;
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = style;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+
+    private static void StretchFull(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
     }
 }

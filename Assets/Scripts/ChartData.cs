@@ -4,8 +4,9 @@ using System.Collections.Generic;
 [Serializable]
 public class NoteData
 {
-    public int lane;    // 0 ~ 3
-    public double time; // ³ëÆ® ÆÇÁ¤ ½Ã°£ (ÃÊ)
+    public int lane;        // 0 ~ 3
+    public double time;     // ë…¸íŠ¸ íŒì • ì‹œê°„ (ì´ˆ)
+    public double duration; // 0ì´ë©´ ì¼ë°˜ ë‹¨ë…¸íŠ¸, > 0ì´ë©´ ë¡±ë…¸íŠ¸ ê¸¸ì´ (ì´ˆ)
 }
 
 [Serializable]
@@ -13,6 +14,6 @@ public class ChartData
 {
     public string songTitle = "MySong";
     public float bpm = 120f;
-    public float offset = 0f; // Ã¹ ¹ÚÀÚ ½ÃÀÛ ¿ÀÇÁ¼Â (ÃÊ)
+    public float offset = 0f; // ì²« ë°•ì ì‹œì‘ ì˜¤í”„ì…‹ (ì´ˆ)
     public List<NoteData> notes = new List<NoteData>();
 }
