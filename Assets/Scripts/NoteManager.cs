@@ -47,6 +47,13 @@ public class NoteManager : MonoBehaviour
     public TMP_Text hudSpeedText;
     public TMP_Text hudShiftStateText;
 
+    [Header("Character Portrait HUD")]
+    public Image characterPortraitImage;
+    public Sprite mikuNormalSprite;
+    public Sprite mikuWeakSprite;
+    public Sprite mikuLaughSprite;
+    public float weakExpressionDuration = 1.2f;
+
     [Header("Legacy UI References (Optional)")]
     public Text scoreText;
     public Text comboText;
@@ -80,6 +87,9 @@ public class NoteManager : MonoBehaviour
     private readonly Color[] keyBeamBaseColor = new Color[4];
     private float comboPunchScale = 1f;
     private float judgePunchScale = 1f;
+    private float portraitPunchScale = 1f;
+    private float weakExpressionTimer = 0f;
+    private Sprite currentPortraitSprite;
 
     private ChartData currentChart;
     private int nextNoteIndex = 0;
@@ -120,10 +130,7 @@ public class NoteManager : MonoBehaviour
             effects = gameObject.AddComponent<RhythmEffects>();
 
         if (activeGearFrame != null)
-        {
             gearBaseX = activeGearFrame.position.x;
-            effects.InitShiftEdges(activeGearFrame);
-        }
 
         for (int i = 0; i < keyBeams.Length; i++)
         {
@@ -142,6 +149,7 @@ public class NoteManager : MonoBehaviour
 
         UpdateShiftUI();
         UpdateUI("", Color.white);
+        UpdateCharacterPortrait(true);
         LoadAndStartChart();
     }
 
@@ -234,11 +242,8 @@ public class NoteManager : MonoBehaviour
 
         if (newShift != shiftOffset)
         {
-            int prevShift = shiftOffset;
             shiftOffset = newShift;
             UpdateShiftUI();
-            if (effects != null)
-                effects.OnShiftChanged(activeGearFrame, shiftOffset, prevShift);
         }
 
         if (activeGearFrame != null)
@@ -309,6 +314,40 @@ public class NoteManager : MonoBehaviour
                 c.a = alpha;
                 hudJudgementText.color = c;
             }
+        }
+
+        if (characterPortraitImage != null)
+        {
+            portraitPunchScale = Mathf.Lerp(portraitPunchScale, 1f, ease);
+            characterPortraitImage.rectTransform.localScale = Vector3.one * portraitPunchScale;
+
+            if (weakExpressionTimer > 0f)
+            {
+                weakExpressionTimer -= dt;
+                if (weakExpressionTimer <= 0f)
+                    UpdateCharacterPortrait();
+            }
+        }
+    }
+
+    private void UpdateCharacterPortrait(bool forceImmediate = false)
+    {
+        if (characterPortraitImage == null) return;
+
+        Sprite target;
+        if (weakExpressionTimer > 0f && mikuWeakSprite != null)
+            target = mikuWeakSprite;
+        else if (combo >= 100 && mikuLaughSprite != null)
+            target = mikuLaughSprite;
+        else
+            target = mikuNormalSprite;
+
+        if (target != null && (forceImmediate || target != currentPortraitSprite))
+        {
+            currentPortraitSprite = target;
+            characterPortraitImage.sprite = target;
+            if (!forceImmediate)
+                portraitPunchScale = 1.08f;
         }
     }
 
@@ -523,6 +562,8 @@ public class NoteManager : MonoBehaviour
         judgedCount++;
         missCount++;
         combo = 0;
+        weakExpressionTimer = weakExpressionDuration;
+        UpdateCharacterPortrait();
         UpdateUI("MISS", ColMiss);
     }
 
@@ -646,6 +687,8 @@ public class NoteManager : MonoBehaviour
                 if (combo > 0) comboPunchScale = 1.20f;
             }
         }
+
+        UpdateCharacterPortrait();
 
         if (scoreText != null)
             scoreText.text = $"SCORE: {score}";

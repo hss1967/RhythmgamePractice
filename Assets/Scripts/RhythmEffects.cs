@@ -20,74 +20,8 @@ public class RhythmEffects : MonoBehaviour
     private readonly GameObject[] holdGlows = new GameObject[6];
     private readonly SpriteRenderer[] holdGlowRenderers = new SpriteRenderer[6];
 
-    private SpriteRenderer leftEdgeGlow;
-    private SpriteRenderer rightEdgeGlow;
-    private int currentShift = 0;
-
     private static Sprite cachedRingSprite;
     private static Sprite cachedGlowSprite;
-    private static Sprite cachedSolidSprite;
-
-    private static readonly Color ColRed  = new Color(0.937f, 0.267f, 0.267f, 1f); // #EF4444
-    private static readonly Color ColBlue = new Color(0.231f, 0.510f, 0.965f, 1f); // #3B82F6
-    private static readonly Color ColCyan = new Color(0.220f, 0.741f, 0.973f, 1f); // #38BDF8
-
-    public void InitShiftEdges(Transform activeGearFrame)
-    {
-        if (activeGearFrame == null || leftEdgeGlow != null) return;
-
-        // Visible gear edges are at local x = +-2.96
-        leftEdgeGlow = CreateEdgeBar("LeftShiftEdgeGlow", activeGearFrame, -2.96f, ColRed);
-        rightEdgeGlow = CreateEdgeBar("RightShiftEdgeGlow", activeGearFrame, 2.96f, ColBlue);
-    }
-
-    private SpriteRenderer CreateEdgeBar(string name, Transform parent, float localX, Color color)
-    {
-        var go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        go.transform.localPosition = new Vector3(localX, 0f, 0f);
-        go.transform.localScale = new Vector3(0.11f, 10.1f, 1f);
-
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = GetSolidSprite();
-        Color c = color;
-        c.a = 0f;
-        sr.color = c;
-        sr.sortingOrder = 4;
-        return sr;
-    }
-
-    public void OnShiftChanged(Transform activeGearFrame, int newShift, int prevShift)
-    {
-        currentShift = newShift;
-        if (activeGearFrame == null) return;
-
-        // Spawn a subtle directional slide-trail ghost at the previous gear position
-        Color trailColor = (newShift < 0) ? ColRed : (newShift > 0 ? ColBlue : ColCyan);
-        trailColor.a = 0.16f;
-
-        var go = new GameObject("ShiftTrailGhost");
-        go.transform.position = activeGearFrame.position;
-        go.transform.localScale = new Vector3(5.92f, 10.1f, 1f);
-
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = GetSolidSprite();
-        sr.color = trailColor;
-        sr.sortingOrder = -1;
-
-        activeParticles.Add(new AnimParticle
-        {
-            go = go,
-            sr = sr,
-            velocity = Vector3.zero,
-            elapsed = 0f,
-            duration = 0.15f,
-            startScale = 1f,
-            endScale = 1f,
-            baseColor = trailColor,
-            isTrail = true
-        });
-    }
 
     public void SpawnHitEffect(Vector3 pos, Color color, bool isPerfect)
     {
@@ -210,23 +144,7 @@ public class RhythmEffects : MonoBehaviour
     {
         float dt = Time.deltaTime;
 
-        // Smooth Shift Edge Glow
-        if (leftEdgeGlow != null)
-        {
-            Color lc = leftEdgeGlow.color;
-            float targetA = (currentShift < 0) ? 0.92f : 0f;
-            lc.a = Mathf.MoveTowards(lc.a, targetA, dt * 7f);
-            leftEdgeGlow.color = lc;
-        }
-        if (rightEdgeGlow != null)
-        {
-            Color rc = rightEdgeGlow.color;
-            float targetA = (currentShift > 0) ? 0.92f : 0f;
-            rc.a = Mathf.MoveTowards(rc.a, targetA, dt * 7f);
-            rightEdgeGlow.color = rc;
-        }
-
-        // Update active burst/spark/trail particles
+        // Update active burst/spark particles
         for (int i = activeParticles.Count - 1; i >= 0; i--)
         {
             var p = activeParticles[i];
@@ -263,18 +181,6 @@ public class RhythmEffects : MonoBehaviour
             c.a = p.baseColor.a * (1f - ease);
             p.sr.color = c;
         }
-    }
-
-    private static Sprite GetSolidSprite()
-    {
-        if (cachedSolidSprite == null)
-        {
-            var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            tex.SetPixel(0, 0, Color.white);
-            tex.Apply();
-            cachedSolidSprite = Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
-        }
-        return cachedSolidSprite;
     }
 
     private static Sprite GetRingSprite()

@@ -448,7 +448,32 @@ public static class MinimalDarkProUISetup
         var hudGoodCnt  = MakeStatRow("GoodRow",  leftInner.transform, font, "GOOD",  colGood);
         var hudMissCnt  = MakeStatRow("MissRow",  leftInner.transform, font, "MISS",  colMiss);
 
-        // (RightDockedCard removed per user request)
+        // ==================== 2. RIGHT CHARACTER PORTRAIT CARD ====================
+        EnsureSpriteImport("Assets/Sprite/miku_normal.png");
+        EnsureSpriteImport("Assets/Sprite/miku_weak.png");
+        EnsureSpriteImport("Assets/Sprite/miku_laugh.png");
+        var mikuNormal = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/miku_normal.png");
+        var mikuWeak   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/miku_weak.png");
+        var mikuLaugh  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/miku_laugh.png");
+
+        var charCard = MakePanel("RightCharacterCard", canvas.transform, ColHudCard);
+        var ccRt = charCard.GetComponent<RectTransform>();
+        ccRt.anchorMin = new Vector2(0.5f, 0.5f); ccRt.anchorMax = new Vector2(0.5f, 0.5f);
+        ccRt.pivot = new Vector2(0f, 0.5f);
+        ccRt.anchoredPosition = new Vector2(515, 0);
+        ccRt.sizeDelta = new Vector2(260, 260);
+        AddHairlineOutline(charCard, ColBorder, 1.5f);
+
+        var portraitGo = new GameObject("CharacterPortrait", typeof(RectTransform), typeof(Image));
+        portraitGo.transform.SetParent(charCard.transform, false);
+        var pRt = portraitGo.GetComponent<RectTransform>();
+        pRt.anchorMin = Vector2.zero; pRt.anchorMax = Vector2.one;
+        pRt.offsetMin = new Vector2(12, 12); pRt.offsetMax = new Vector2(-12, -12);
+        var portraitImg = portraitGo.GetComponent<Image>();
+        portraitImg.sprite = mikuNormal;
+        portraitImg.color = Color.white;
+        portraitImg.preserveAspect = true;
+        portraitImg.raycastTarget = false;
 
         // ==================== 3. CENTER COMBO & JUDGEMENT OVERLAY ====================
         var comboNum = MakeText("HudComboNumber", canvas.transform, font, "0", 78, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
@@ -487,6 +512,10 @@ public static class MinimalDarkProUISetup
         noteMgr.hudMissCountText = hudMissCnt;
         noteMgr.hudSpeedText = null;
         noteMgr.hudShiftStateText = null;
+        noteMgr.characterPortraitImage = portraitImg;
+        noteMgr.mikuNormalSprite = mikuNormal;
+        noteMgr.mikuWeakSprite = mikuWeak;
+        noteMgr.mikuLaughSprite = mikuLaugh;
         noteMgr.scoreText = null;
         noteMgr.comboText = null;
         noteMgr.judgementText = null;
