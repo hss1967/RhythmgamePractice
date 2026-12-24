@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 using FMODUnity;
+using FMOD.Studio;
 
 [Serializable]
 public class PlayableSongEntry
@@ -14,6 +15,7 @@ public class PlayableSongEntry
     public string displayTitle;      // UI 표시용 곡 제목 (비어있으면 songTitle 사용)
     public string artist;            // 아티스트명
     public int bpm;                  // 표시용 BPM (0이면 채보 JSON에서 자동 읽음)
+    public int previewStartMs;       // 미리듣기 시작 시간(ms), 0이면 기본값 자동 적용
     public EventReference fmodEvent; // 해당 곡의 FMOD 이벤트
 
     public string GetDisplayTitle()
@@ -26,6 +28,8 @@ public class MenuManager : MonoBehaviour
 {
     [Header("Feature Flags")]
     public bool enableChartEditor = false;
+    public bool enableAudioPreview = true;
+    [Range(0.1f, 1f)] public float previewVolume = 0.65f;
 
     [Header("UI Panels")]
     public GameObject mainMenuPanel;
@@ -38,9 +42,19 @@ public class MenuManager : MonoBehaviour
     public TMP_Text detailTitleText;
     public TMP_Text detailArtistText;
     public TMP_Text detailNotesText;
+    public TMP_Text detailBestText;
     public TMP_Text speedValueText;
+    public TMP_Text offsetValueText;
     public TMP_Text footerInfoText;
     public Button playButton;
+
+    [Header("Theme Switcher")]
+    public Image mainMenuBgImage;
+    public Image songSelectBgImage;
+    public Image detailCardImage;
+    public TMP_Text themeButtonLabel;
+    public Sprite starlightBgSprite;
+    public Sprite starlightGlassSprite;
 
     [Header("Legacy Dropdown UI (Optional)")]
     public TMP_Dropdown songDropdown;
@@ -69,13 +83,33 @@ public class MenuManager : MonoBehaviour
     private int selectedSongIndex = 0;
     private int selectedChartIndex = 0;
 
+    private EventInstance previewInstance;
+    private int previewingSongIndex = -1;
+
     private void Start()
     {
         if (songDropdown != null)
             songDropdown.onValueChanged.AddListener(OnSongSelected);
 
         UpdateSpeedText();
-        ShowMainMenu();
+        UpdateOffsetText();
+        ApplyTheme();
+
+        if (GameSession.openSongSelectOnLoad)
+        {
+            GameSession.openSongSelectOnLoad = false;
+            selectedSongIndex = GameSession.lastSelectedSongIndex;
+            OpenSongSelect();
+        }
+        else
+        {
+            ShowMainMenu();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        StopPreview();
     }
 
     private void Update()
@@ -88,6 +122,10 @@ public class MenuManager : MonoBehaviour
                 DecreaseScrollSpeed();
             else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.UpArrow))
                 IncreaseScrollSpeed();
+            else if (Input.GetKeyDown(KeyCode.LeftBracket))
+                DecreaseOffset();
+            else if (Input.GetKeyDown(KeyCode.RightBracket))
+                IncreaseOffset();
         }
     }
 
@@ -103,10 +141,31 @@ public class MenuManager : MonoBehaviour
         UpdateSpeedText();
     }
 
+    public void DecreaseOffset()
+    {
+        GameSession.AdjustOffsetMs(-GameSession.OffsetStepMs);
+        UpdateOffsetText();
+    }
+
+    public void IncreaseOffset()
+    {
+        GameSession.AdjustOffsetMs(GameSession.OffsetStepMs);
+        UpdateOffsetText();
+    }
+
     private void UpdateSpeedText()
     {
         if (speedValueText != null)
             speedValueText.text = $"{GameSession.NoteScrollSpeed:F1}";
+    }
+
+    private void UpdateOffsetText()
+    {
+        if (offsetValueText != null)
+        {
+            int ms = GameSession.JudgementOffsetMs;
+            offsetValueText.text = ms > 0 ? $"+{ms}ms" : $"{ms}ms";
+        }
     }
 
     // [플레이] 버튼: 노래 선택창 열기
@@ -115,21 +174,129 @@ public class MenuManager : MonoBehaviour
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (songSelectPanel != null) songSelectPanel.SetActive(true);
         UpdateSpeedText();
+        UpdateOffsetText();
         RefreshSongList();
     }
 
     // [뒤로가기] 버튼
     public void ShowMainMenu()
     {
+        StopPreview();
         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
         if (songSelectPanel != null) songSelectPanel.SetActive(false);
+    }
+
+    // [UI 테마 변경] 버튼
+    public void ToggleUITheme()
+    {
+        GameSession.ToggleTheme();
+        ApplyTheme();
+    }
+
+    public void ApplyTheme()
+    {
+        UITheme theme = GameSession.CurrentTheme;
+        bool isStarlight = (theme == UITheme.Starlight);
+
+        if (themeButtonLabel != null)
+        {
+            if (theme == UITheme.Starlight) themeButtonLabel.text = "UI 테마 : 스타라이트";
+            else if (theme == UITheme.MinimalDark) themeButtonLabel.text = "UI 테마 : 미니멀 다크";
+            else themeButtonLabel.text = "UI 테마 : IIDX 클래식";
+        }
+
+        Color fallbackBg = (theme == UITheme.IidxClassic) ? new Color(0.04f, 0.04f, 0.05f, 1f) : ColBtnDark;
+
+        if (mainMenuBgImage != null)
+        {
+            mainMenuBgImage.sprite = isStarlight ? starlightBgSprite : null;
+            mainMenuBgImage.color = (isStarlight && starlightBgSprite != null) ? Color.white : fallbackBg;
+        }
+
+        if (songSelectBgImage != null)
+        {
+            songSelectBgImage.sprite = isStarlight ? starlightBgSprite : null;
+            songSelectBgImage.color = (isStarlight && starlightBgSprite != null) ? Color.white : fallbackBg;
+        }
+
+        if (detailCardImage != null)
+        {
+            if (isStarlight && starlightGlassSprite != null)
+            {
+                detailCardImage.sprite = starlightGlassSprite;
+                detailCardImage.type = Image.Type.Sliced;
+                detailCardImage.color = Color.white;
+                var ol = detailCardImage.GetComponent<Outline>();
+                if (ol != null) ol.enabled = false;
+            }
+            else
+            {
+                detailCardImage.sprite = null;
+                detailCardImage.type = Image.Type.Simple;
+                detailCardImage.color = (theme == UITheme.IidxClassic)
+                    ? new Color(0.065f, 0.070f, 0.085f, 1f)
+                    : new Color(0.090f, 0.102f, 0.129f, 1f);
+                var ol = detailCardImage.GetComponent<Outline>();
+                if (ol == null)
+                {
+                    ol = detailCardImage.gameObject.AddComponent<Outline>();
+                    ol.effectColor = ColBorder;
+                    ol.effectDistance = new Vector2(2f, -2f);
+                }
+                ol.enabled = true;
+            }
+        }
+    }
+
+    // [게임 종료] 버튼
+    public void QuitGame()
+    {
+        StopPreview();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     // [채보 만들기] 버튼
     public void OpenChartEditor()
     {
         if (!enableChartEditor) return;
+        StopPreview();
         SceneManager.LoadScene("ChartEditorScene");
+    }
+
+    private void StartPreview(int songIndex)
+    {
+        if (!enableAudioPreview || songIndex < 0 || songIndex >= songEvents.Count) return;
+        if (previewingSongIndex == songIndex && previewInstance.isValid()) return;
+
+        StopPreview();
+
+        var entry = songEvents[songIndex];
+        if (entry.fmodEvent.IsNull) return;
+
+        previewInstance = RuntimeManager.CreateInstance(entry.fmodEvent);
+        previewInstance.setVolume(previewVolume);
+
+        int startMs = entry.previewStartMs;
+        if (startMs <= 0)
+            startMs = (songIndex == 0) ? 56000 : (songIndex == 1 ? 42000 : 15000);
+
+        previewInstance.setTimelinePosition(startMs);
+        previewInstance.start();
+        previewingSongIndex = songIndex;
+    }
+
+    private void StopPreview()
+    {
+        if (previewInstance.isValid())
+        {
+            previewInstance.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+            previewInstance.release();
+        }
+        previewingSongIndex = -1;
     }
 
     // 1단계: 등록된 노래 목록 채우기
@@ -194,7 +361,6 @@ public class MenuManager : MonoBehaviour
             btn.colors = cb;
             btn.onClick.AddListener(() => OnSongSelected(idx));
 
-            // Left accent indicator bar
             GameObject bar = new GameObject("AccentBar", typeof(RectTransform), typeof(Image));
             bar.transform.SetParent(row.transform, false);
             RectTransform barRt = bar.GetComponent<RectTransform>();
@@ -205,7 +371,6 @@ public class MenuManager : MonoBehaviour
             barRt.sizeDelta = new Vector2(5f, 0f);
             bar.GetComponent<Image>().color = isSelected ? ColAccent : new Color(0f, 0f, 0f, 0f);
 
-            // Title text
             TMP_Text titleTxt = CreateText("Title", row.transform, entry.GetDisplayTitle(), 24, FontStyles.Bold, isSelected ? ColTextBright : ColTextMuted, TextAlignmentOptions.MidlineLeft);
             RectTransform tRt = titleTxt.rectTransform;
             tRt.anchorMin = new Vector2(0f, 0.45f);
@@ -213,7 +378,6 @@ public class MenuManager : MonoBehaviour
             tRt.offsetMin = new Vector2(34f, 0f);
             tRt.offsetMax = new Vector2(-8f, 0f);
 
-            // Artist text
             string artistStr = string.IsNullOrEmpty(entry.artist) ? entry.songTitle : entry.artist;
             TMP_Text artistTxt = CreateText("Artist", row.transform, artistStr, 15, FontStyles.Normal, ColTextDim, TextAlignmentOptions.MidlineLeft);
             RectTransform aRt = artistTxt.rectTransform;
@@ -222,7 +386,6 @@ public class MenuManager : MonoBehaviour
             aRt.offsetMin = new Vector2(34f, 0f);
             aRt.offsetMax = new Vector2(-8f, 0f);
 
-            // BPM text
             string bpmStr = entry.bpm > 0 ? $"{entry.bpm} BPM" : "";
             TMP_Text bpmTxt = CreateText("BPM", row.transform, bpmStr, 17, FontStyles.Normal, isSelected ? ColTextBright : ColTextDim, TextAlignmentOptions.MidlineRight);
             RectTransform bRt = bpmTxt.rectTransform;
@@ -231,7 +394,6 @@ public class MenuManager : MonoBehaviour
             bRt.offsetMin = new Vector2(0f, 0f);
             bRt.offsetMax = new Vector2(-20f, 0f);
 
-            // Bottom hairline divider
             GameObject div = new GameObject("Divider", typeof(RectTransform), typeof(Image));
             div.transform.SetParent(row.transform, false);
             RectTransform dRt = div.GetComponent<RectTransform>();
@@ -245,7 +407,6 @@ public class MenuManager : MonoBehaviour
         }
     }
 
-    // 노래 선택 시 호출
     public void OnSongSelected(int songIndex)
     {
         if (songIndex < 0 || songIndex >= songEvents.Count) return;
@@ -257,9 +418,9 @@ public class MenuManager : MonoBehaviour
 
         RebuildSongRows();
         RefreshChartList(songEvents[songIndex].songTitle);
+        StartPreview(songIndex);
     }
 
-    // 2단계: 선택한 노래 폴더의 난이도(.json) 목록 불러오기
     private void RefreshChartList(string songTitle)
     {
         currentChartPaths.Clear();
@@ -343,7 +504,7 @@ public class MenuManager : MonoBehaviour
             btn.targetGraphic = bg;
             btn.onClick.AddListener(() => OnDifficultySelected(idx));
 
-            TMP_Text label = CreateText("Label", btnObj.transform, currentDiffNames[i].ToUpperInvariant(), 18, FontStyles.Bold, isSel ? ColDarkText : ColTextMuted, TextAlignmentOptions.Center);
+            TMP_Text label = CreateText("Label", btnObj.transform, currentDiffNames[i].ToUpperInvariant(), 17, FontStyles.Bold, isSel ? ColDarkText : ColTextMuted, TextAlignmentOptions.Center);
             StretchFull(label.rectTransform);
 
             spawnedDiffButtons.Add(btnObj);
@@ -374,7 +535,18 @@ public class MenuManager : MonoBehaviour
             detailArtistText.text = string.IsNullOrEmpty(song.artist) ? "" : song.artist;
 
         if (footerInfoText != null)
-            footerInfoText.text = $"4K  ·  {song.GetDisplayTitle()}";
+            footerInfoText.text = $"4+2K  ·  {song.GetDisplayTitle()}";
+
+        string bestSummary = "BEST  -";
+        if (selectedChartIndex >= 0 && selectedChartIndex < currentDiffNames.Count)
+        {
+            string diff = currentDiffNames[selectedChartIndex].ToUpperInvariant();
+            if (GameSession.TryGetRecord(song.songTitle, diff, out int bestScore, out float bestAcc, out string bestRank))
+                bestSummary = $"BEST  {bestScore:N0} ({bestRank})  ·  {bestAcc:F2}%";
+        }
+
+        if (detailBestText != null)
+            detailBestText.text = bestSummary;
 
         if (detailNotesText != null)
         {
@@ -386,7 +558,8 @@ public class MenuManager : MonoBehaviour
                     ChartData data = JsonUtility.FromJson<ChartData>(json);
                     int noteCnt = (data != null && data.notes != null) ? data.notes.Count : 0;
                     int bpmVal = (data != null && data.bpm > 0) ? Mathf.RoundToInt(data.bpm) : song.bpm;
-                    detailNotesText.text = $"BPM {bpmVal}   |   NOTES {noteCnt}";
+                    string baseLine = $"BPM {bpmVal}   |   NOTES {noteCnt}";
+                    detailNotesText.text = (detailBestText == null) ? $"{baseLine}\n{bestSummary}" : baseLine;
                 }
                 catch
                 {
@@ -412,7 +585,6 @@ public class MenuManager : MonoBehaviour
         return string.Compare(nameA, nameB, StringComparison.OrdinalIgnoreCase);
     }
 
-    // [플레이] 버튼: 선택한 노래 + 난이도로 플레이 씬 로드
     public void PlaySelectedChart()
     {
         if (songEvents.Count == 0 || currentChartPaths.Count == 0) return;
@@ -423,10 +595,14 @@ public class MenuManager : MonoBehaviour
         if (songIdx < 0 || songIdx >= songEvents.Count || chartIdx < 0 || chartIdx >= currentChartPaths.Count)
             return;
 
+        StopPreview();
+
         GameSession.selectedFmodEvent = songEvents[songIdx].fmodEvent;
         GameSession.selectedChartPath = currentChartPaths[chartIdx];
+        GameSession.selectedSongKey = songEvents[songIdx].songTitle;
         GameSession.selectedSongTitle = songEvents[songIdx].GetDisplayTitle();
         GameSession.selectedDifficulty = currentDiffNames[chartIdx].ToUpperInvariant();
+        GameSession.lastSelectedSongIndex = songIdx;
 
         SceneManager.LoadScene("PlayScene");
     }

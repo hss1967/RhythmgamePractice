@@ -10,7 +10,9 @@ public class AudioManager : MonoBehaviour
     public EventReference songEvent; // 인스펙터에서 FMOD 음악 이벤트 선택
 
     public double SongTime { get; private set; }
+    public double EffectiveSongTime => SongTime + (GameSession.JudgementOffsetMs / 1000.0);
     public bool IsPlaying { get; private set; }
+    public bool IsPaused { get; private set; }
 
     private EventInstance songInstance;
 
@@ -34,14 +36,22 @@ public class AudioManager : MonoBehaviour
         }
 
         SongTime = 0.0;
+        IsPaused = false;
         songInstance = RuntimeManager.CreateInstance(songEvent);
         songInstance.start();
         IsPlaying = true;
     }
 
-    private void Update()
+    public void SetPaused(bool paused)
     {
         if (!IsPlaying || !songInstance.isValid()) return;
+        IsPaused = paused;
+        songInstance.setPaused(paused);
+    }
+
+    private void Update()
+    {
+        if (!IsPlaying || IsPaused || !songInstance.isValid()) return;
 
         // FMOD 타임라인 위치(ms)를 초(sec) 단위로 변환
         songInstance.getTimelinePosition(out int timelineMs);
@@ -56,6 +66,7 @@ public class AudioManager : MonoBehaviour
             songInstance.release();
         }
         IsPlaying = false;
+        IsPaused = false;
     }
 
     private void OnDestroy()

@@ -18,13 +18,19 @@ public static class MinimalDarkProUISetup
     private static readonly Color ColDim      = new Color(0.392f, 0.455f, 0.545f, 1f); // #64748B
     private static readonly Color ColDarkText = new Color(0.059f, 0.090f, 0.165f, 1f); // #0F172A
 
+    [MenuItem("Tools/Rhythm Game/Apply Starlight Subculture UI")]
+    public static void ApplyStarlightAll()
+    {
+        ApplyAll();
+    }
+
     [MenuItem("Tools/Rhythm Game/Apply Minimal Dark Pro UI")]
     public static void ApplyAll()
     {
         ApplyMenuScene();
         ApplyPlayScene();
         EditorSceneManager.OpenScene("Assets/Scenes/MenuScene.unity", OpenSceneMode.Single);
-        Debug.Log("[MinimalDarkProUISetup] MenuScene & PlayScene updated to Minimal Dark Pro UI!");
+        Debug.Log("[MinimalDarkProUISetup] MenuScene & PlayScene updated to Starlight Subculture UI!");
     }
 
     public static void ApplyMenuScene()
@@ -33,6 +39,11 @@ public static class MinimalDarkProUISetup
         if (Camera.main != null) Camera.main.backgroundColor = ColBg;
 
         var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/A몬스터 SDF.asset");
+        EnsureSpriteImport("Assets/Sprite/Starlight/StarlightBg.png");
+        EnsureSpriteImport("Assets/Sprite/Starlight/GlassPanelFrame.png", new Vector4(48, 48, 48, 48));
+        var starlightBg = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Starlight/StarlightBg.png");
+        var glassFrame  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Starlight/GlassPanelFrame.png");
+
         var menuMgr = Object.FindObjectOfType<MenuManager>();
         var canvas = Object.FindObjectOfType<Canvas>();
         if (menuMgr == null || canvas == null)
@@ -47,7 +58,8 @@ public static class MinimalDarkProUISetup
             Object.DestroyImmediate(canvas.transform.GetChild(i).gameObject);
 
         // ==================== 1. MAIN MENU PANEL ====================
-        var mainPanel = MakePanel("MainMenuPanel", canvas.transform, ColBg);
+        var mainPanel = MakePanel("MainMenuPanel", canvas.transform, starlightBg != null ? Color.white : ColBg);
+        if (starlightBg != null) mainPanel.GetComponent<Image>().sprite = starlightBg;
         Stretch(mainPanel.GetComponent<RectTransform>());
 
         var mainBox = MakePanel("CenterContainer", mainPanel.transform, Color.clear);
@@ -77,19 +89,32 @@ public static class MinimalDarkProUISetup
         var mainPlayBtnGo = MakePanel("PlayButton", mainBox.transform, ColWhite);
         var mpRt = mainPlayBtnGo.GetComponent<RectTransform>();
         mpRt.anchorMin = new Vector2(0.5f, 0.5f); mpRt.anchorMax = new Vector2(0.5f, 0.5f);
-        mpRt.anchoredPosition = new Vector2(0, -76);
-        mpRt.sizeDelta = new Vector2(300, 62);
+        mpRt.anchoredPosition = new Vector2(0, -64);
+        mpRt.sizeDelta = new Vector2(300, 60);
         var mainPlayBtn = mainPlayBtnGo.AddComponent<Button>();
         mainPlayBtn.targetGraphic = mainPlayBtnGo.GetComponent<Image>();
         UnityEventTools.AddPersistentListener(mainPlayBtn.onClick, menuMgr.OpenSongSelect);
         var mpTxt = MakeText("Label", mainPlayBtnGo.transform, font, "플레이", 24, FontStyles.Bold, ColDarkText, TextAlignmentOptions.Center);
         Stretch(mpTxt.rectTransform);
 
+        // UI Theme Switcher Button
+        var themeBtnGo = MakePanel("ThemeButton", mainBox.transform, ColCard);
+        var tbRt = themeBtnGo.GetComponent<RectTransform>();
+        tbRt.anchorMin = new Vector2(0.5f, 0.5f); tbRt.anchorMax = new Vector2(0.5f, 0.5f);
+        tbRt.anchoredPosition = new Vector2(0, -134);
+        tbRt.sizeDelta = new Vector2(300, 50);
+        AddHairlineOutline(themeBtnGo, ColAccent, 1.5f);
+        var themeBtn = themeBtnGo.AddComponent<Button>();
+        themeBtn.targetGraphic = themeBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(themeBtn.onClick, menuMgr.ToggleUITheme);
+        var tbTxt = MakeText("Label", themeBtnGo.transform, font, "UI 테마 : 스타라이트", 19, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        Stretch(tbTxt.rectTransform);
+
         var editorBtnGo = MakePanel("EditorButton", mainBox.transform, ColCard);
         var ebRt = editorBtnGo.GetComponent<RectTransform>();
         ebRt.anchorMin = new Vector2(0.5f, 0.5f); ebRt.anchorMax = new Vector2(0.5f, 0.5f);
-        ebRt.anchoredPosition = new Vector2(0, -154);
-        ebRt.sizeDelta = new Vector2(300, 52);
+        ebRt.anchoredPosition = new Vector2(0, -200);
+        ebRt.sizeDelta = new Vector2(300, 50);
         AddHairlineOutline(editorBtnGo, ColBorder, 1.5f);
         var editorBtn = editorBtnGo.AddComponent<Button>();
         editorBtn.targetGraphic = editorBtnGo.GetComponent<Image>();
@@ -98,8 +123,22 @@ public static class MinimalDarkProUISetup
         Stretch(ebTxt.rectTransform);
         editorBtnGo.SetActive(false);
 
+        // Quit Button (.exe 종료용)
+        var quitBtnGo = MakePanel("QuitButton", mainBox.transform, ColCard);
+        var qbRt = quitBtnGo.GetComponent<RectTransform>();
+        qbRt.anchorMin = new Vector2(0.5f, 0.5f); qbRt.anchorMax = new Vector2(0.5f, 0.5f);
+        qbRt.anchoredPosition = new Vector2(0, -200);
+        qbRt.sizeDelta = new Vector2(300, 50);
+        AddHairlineOutline(quitBtnGo, ColBorder, 1.5f);
+        var quitBtn = quitBtnGo.AddComponent<Button>();
+        quitBtn.targetGraphic = quitBtnGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(quitBtn.onClick, menuMgr.QuitGame);
+        var qbTxt = MakeText("Label", quitBtnGo.transform, font, "게임 종료", 19, FontStyles.Normal, ColMuted, TextAlignmentOptions.Center);
+        Stretch(qbTxt.rectTransform);
+
         // ==================== 2. SONG SELECT PANEL ====================
-        var songPanel = MakePanel("SongSelectPanel", canvas.transform, ColBg);
+        var songPanel = MakePanel("SongSelectPanel", canvas.transform, starlightBg != null ? Color.white : ColBg);
+        if (starlightBg != null) songPanel.GetComponent<Image>().sprite = starlightBg;
         Stretch(songPanel.GetComponent<RectTransform>());
 
         // Header Bar
@@ -166,11 +205,20 @@ public static class MinimalDarkProUISetup
         vlg.spacing = 0f;
 
         // Right Column: Detail & Difficulty Card
-        var detailCard = MakePanel("DetailCard", content.transform, ColCard);
+        var detailCard = MakePanel("DetailCard", content.transform, glassFrame != null ? Color.white : ColCard);
+        if (glassFrame != null)
+        {
+            var dcImg = detailCard.GetComponent<Image>();
+            dcImg.sprite = glassFrame;
+            dcImg.type = Image.Type.Sliced;
+        }
+        else
+        {
+            AddHairlineOutline(detailCard, ColBorder, 2f);
+        }
         var dcRt = detailCard.GetComponent<RectTransform>();
-        dcRt.anchorMin = new Vector2(0.60f, 0.15f); dcRt.anchorMax = new Vector2(1f, 0.85f);
+        dcRt.anchorMin = new Vector2(0.60f, 0.08f); dcRt.anchorMax = new Vector2(1f, 0.92f);
         dcRt.offsetMin = Vector2.zero; dcRt.offsetMax = Vector2.zero;
-        AddHairlineOutline(detailCard, ColBorder, 2f);
 
         var dcPad = new GameObject("Inner", typeof(RectTransform), typeof(VerticalLayoutGroup));
         dcPad.transform.SetParent(detailCard.transform, false);
@@ -207,41 +255,76 @@ public static class MinimalDarkProUISetup
         hlg.spacing = 12f;
 
         var dNotes = MakeText("DetailNotes", dcPad.transform, font, "BPM 175   |   NOTES 533", 18, FontStyles.Normal, ColMuted, TextAlignmentOptions.MidlineLeft);
-        dNotes.gameObject.AddComponent<LayoutElement>().preferredHeight = 30f;
+        dNotes.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
+
+        var dBest = MakeText("DetailBest", dcPad.transform, font, "BEST  -", 16, FontStyles.Bold, ColAccent, TextAlignmentOptions.MidlineLeft);
+        dBest.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
 
         // Scroll Speed Control Row (BPM-independent)
         var speedRow = new GameObject("SpeedControlRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
         speedRow.transform.SetParent(dcPad.transform, false);
-        speedRow.GetComponent<LayoutElement>().preferredHeight = 42f;
+        speedRow.GetComponent<LayoutElement>().preferredHeight = 40f;
         var spHlg = speedRow.GetComponent<HorizontalLayoutGroup>();
         spHlg.childControlWidth = true; spHlg.childControlHeight = true;
         spHlg.childForceExpandWidth = false; spHlg.childForceExpandHeight = true;
         spHlg.spacing = 10f;
 
-        var spLbl = MakeText("SpeedLabel", speedRow.transform, font, "노트 속도", 17, FontStyles.Bold, ColMuted, TextAlignmentOptions.MidlineLeft);
-        var spLblLe = spLbl.gameObject.AddComponent<LayoutElement>();
-        spLblLe.flexibleWidth = 1f;
+        var spLbl = MakeText("SpeedLabel", speedRow.transform, font, "노트 속도", 16, FontStyles.Bold, ColMuted, TextAlignmentOptions.MidlineLeft);
+        spLbl.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
         var minusBtnGo = MakePanel("SpeedMinusBtn", speedRow.transform, ColBg);
-        minusBtnGo.AddComponent<LayoutElement>().preferredWidth = 46f;
+        minusBtnGo.AddComponent<LayoutElement>().preferredWidth = 44f;
         AddHairlineOutline(minusBtnGo, ColBorder, 1.5f);
         var minusBtn = minusBtnGo.AddComponent<Button>();
         minusBtn.targetGraphic = minusBtnGo.GetComponent<Image>();
         UnityEventTools.AddPersistentListener(minusBtn.onClick, menuMgr.DecreaseScrollSpeed);
-        var minusTxt = MakeText("Label", minusBtnGo.transform, font, "-", 24, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        var minusTxt = MakeText("Label", minusBtnGo.transform, font, "-", 22, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
         Stretch(minusTxt.rectTransform);
 
-        var speedValTxt = MakeText("SpeedValue", speedRow.transform, font, "8.0", 22, FontStyles.Bold, ColAccent, TextAlignmentOptions.Center);
-        speedValTxt.gameObject.AddComponent<LayoutElement>().preferredWidth = 72f;
+        var speedValTxt = MakeText("SpeedValue", speedRow.transform, font, "8.0", 20, FontStyles.Bold, ColAccent, TextAlignmentOptions.Center);
+        speedValTxt.gameObject.AddComponent<LayoutElement>().preferredWidth = 76f;
 
         var plusBtnGo = MakePanel("SpeedPlusBtn", speedRow.transform, ColBg);
-        plusBtnGo.AddComponent<LayoutElement>().preferredWidth = 46f;
+        plusBtnGo.AddComponent<LayoutElement>().preferredWidth = 44f;
         AddHairlineOutline(plusBtnGo, ColBorder, 1.5f);
         var plusBtn = plusBtnGo.AddComponent<Button>();
         plusBtn.targetGraphic = plusBtnGo.GetComponent<Image>();
         UnityEventTools.AddPersistentListener(plusBtn.onClick, menuMgr.IncreaseScrollSpeed);
-        var plusTxt = MakeText("Label", plusBtnGo.transform, font, "+", 24, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        var plusTxt = MakeText("Label", plusBtnGo.transform, font, "+", 22, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
         Stretch(plusTxt.rectTransform);
+
+        // Judgement Offset Control Row (+-ms)
+        var offsetRow = new GameObject("OffsetControlRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        offsetRow.transform.SetParent(dcPad.transform, false);
+        offsetRow.GetComponent<LayoutElement>().preferredHeight = 40f;
+        var ofHlg = offsetRow.GetComponent<HorizontalLayoutGroup>();
+        ofHlg.childControlWidth = true; ofHlg.childControlHeight = true;
+        ofHlg.childForceExpandWidth = false; ofHlg.childForceExpandHeight = true;
+        ofHlg.spacing = 10f;
+
+        var ofLbl = MakeText("OffsetLabel", offsetRow.transform, font, "판정 싱크", 16, FontStyles.Bold, ColMuted, TextAlignmentOptions.MidlineLeft);
+        ofLbl.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+        var ofMinusGo = MakePanel("OffsetMinusBtn", offsetRow.transform, ColBg);
+        ofMinusGo.AddComponent<LayoutElement>().preferredWidth = 44f;
+        AddHairlineOutline(ofMinusGo, ColBorder, 1.5f);
+        var ofMinusBtn = ofMinusGo.AddComponent<Button>();
+        ofMinusBtn.targetGraphic = ofMinusGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(ofMinusBtn.onClick, menuMgr.DecreaseOffset);
+        var ofMinusTxt = MakeText("Label", ofMinusGo.transform, font, "-", 22, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        Stretch(ofMinusTxt.rectTransform);
+
+        var offsetValTxt = MakeText("OffsetValue", offsetRow.transform, font, "0ms", 19, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        offsetValTxt.gameObject.AddComponent<LayoutElement>().preferredWidth = 76f;
+
+        var ofPlusGo = MakePanel("OffsetPlusBtn", offsetRow.transform, ColBg);
+        ofPlusGo.AddComponent<LayoutElement>().preferredWidth = 44f;
+        AddHairlineOutline(ofPlusGo, ColBorder, 1.5f);
+        var ofPlusBtn = ofPlusGo.AddComponent<Button>();
+        ofPlusBtn.targetGraphic = ofPlusGo.GetComponent<Image>();
+        UnityEventTools.AddPersistentListener(ofPlusBtn.onClick, menuMgr.IncreaseOffset);
+        var ofPlusTxt = MakeText("Label", ofPlusGo.transform, font, "+", 22, FontStyles.Bold, ColWhite, TextAlignmentOptions.Center);
+        Stretch(ofPlusTxt.rectTransform);
 
         var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
         spacer.transform.SetParent(dcPad.transform, false);
@@ -288,9 +371,17 @@ public static class MinimalDarkProUISetup
         menuMgr.detailTitleText = dTitle;
         menuMgr.detailArtistText = dArtist;
         menuMgr.detailNotesText = dNotes;
+        menuMgr.detailBestText = dBest;
         menuMgr.speedValueText = speedValTxt;
+        menuMgr.offsetValueText = offsetValTxt;
         menuMgr.footerInfoText = fLeft;
         menuMgr.playButton = songPlayBtn;
+        menuMgr.mainMenuBgImage = mainPanel.GetComponent<Image>();
+        menuMgr.songSelectBgImage = songPanel.GetComponent<Image>();
+        menuMgr.detailCardImage = detailCard.GetComponent<Image>();
+        menuMgr.themeButtonLabel = tbTxt;
+        menuMgr.starlightBgSprite = starlightBg;
+        menuMgr.starlightGlassSprite = glassFrame;
         menuMgr.songDropdown = null;
         menuMgr.chartDropdown = null;
 
@@ -299,12 +390,14 @@ public static class MinimalDarkProUISetup
             menuMgr.songEvents[0].displayTitle = "Milkyway Fantasia";
             menuMgr.songEvents[0].artist = "Eno (feat. ちょこ)";
             menuMgr.songEvents[0].bpm = 175;
+            menuMgr.songEvents[0].previewStartMs = 56000;
         }
         if (menuMgr.songEvents.Count >= 2)
         {
             menuMgr.songEvents[1].displayTitle = "Cosmic Sensation";
             menuMgr.songEvents[1].artist = "Eno (feat. ころねぽち)";
             menuMgr.songEvents[1].bpm = 188;
+            menuMgr.songEvents[1].previewStartMs = 42000;
         }
 
         mainPanel.SetActive(true);
@@ -323,6 +416,24 @@ public static class MinimalDarkProUISetup
 
         var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/A몬스터 SDF.asset");
         var squareSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Square.png");
+        EnsureSpriteImport("Assets/Sprite/Starlight/StarlightBg.png");
+        EnsureSpriteImport("Assets/Sprite/Starlight/StarlightGear.png");
+        EnsureSpriteImport("Assets/Sprite/Starlight/GlassPanelFrame.png", new Vector4(48, 48, 48, 48));
+        EnsureSpriteImport("Assets/Sprite/IIDX/IidxClassicGear.png");
+        EnsureSpriteImport("Assets/Sprite/IIDX/IidxWhiteNote.png");
+        EnsureSpriteImport("Assets/Sprite/IIDX/IidxBlueNote.png");
+        EnsureSpriteImport("Assets/Sprite/IIDX/IidxLeftBlueNote.png");
+        EnsureSpriteImport("Assets/Sprite/IIDX/IidxRightRedNote.png");
+        var starlightBg    = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Starlight/StarlightBg.png");
+        var starlightGear  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Starlight/StarlightGear.png");
+        var minimalGear    = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Gear.png");
+        var glassFrame     = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/Starlight/GlassPanelFrame.png");
+        var iidxGear       = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/IIDX/IidxClassicGear.png");
+        var iidxWhiteNote  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/IIDX/IidxWhiteNote.png");
+        var iidxBlueNote   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/IIDX/IidxBlueNote.png");
+        var iidxLeftBlue   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/IIDX/IidxLeftBlueNote.png");
+        var iidxRightRed   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/IIDX/IidxRightRedNote.png");
+
         var noteMgr = Object.FindObjectOfType<NoteManager>();
         var canvas = Object.FindObjectOfType<Canvas>();
         if (noteMgr == null || canvas == null)
@@ -377,14 +488,54 @@ public static class MinimalDarkProUISetup
                 }
             }
 
-            // Static SideTracks behind ActiveGearFrame (Left Red, Right Blue)
+            // Assign StarlightGear sprite to GearBackground (original Gear.png remains untouched)
+            Transform gearBgTf = gearFrameTf.Find("GearBackground");
+            SpriteRenderer gearBgSr = null;
+            if (gearBgTf != null)
+            {
+                gearBgSr = gearBgTf.GetComponent<SpriteRenderer>();
+                if (gearBgSr != null && starlightGear != null)
+                {
+                    gearBgSr.sprite = starlightGear;
+                    gearBgSr.color = Color.white;
+                }
+            }
+
+            // Add StarlightBackground behind Playfield (1920x1080 @ PPU 100 = 19.2 x 10.8 world units)
+            Transform oldBg = playfield.transform.Find("StarlightBackground");
+            if (oldBg != null) Object.DestroyImmediate(oldBg.gameObject);
+            GameObject starlightBgObj = null;
+            if (starlightBg != null)
+            {
+                starlightBgObj = new GameObject("StarlightBackground");
+                starlightBgObj.transform.SetParent(playfield.transform, false);
+                starlightBgObj.transform.position = new Vector3(0f, 0f, 1f);
+                starlightBgObj.transform.localScale = Vector3.one;
+                var bsr = starlightBgObj.AddComponent<SpriteRenderer>();
+                bsr.sprite = starlightBg;
+                bsr.color = Color.white;
+                bsr.sortingOrder = -10;
+            }
+
+            noteMgr.gearBackgroundRenderer = gearBgSr;
+            noteMgr.starlightBackgroundObj = starlightBgObj;
+            noteMgr.starlightGearSprite = starlightGear;
+            noteMgr.minimalGearSprite = minimalGear;
+            noteMgr.iidxGearSprite = iidxGear;
+            noteMgr.starlightGlassSprite = glassFrame;
+            noteMgr.iidxWhiteNoteSprite = iidxWhiteNote;
+            noteMgr.iidxBlueNoteSprite = iidxBlueNote;
+            noteMgr.iidxLeftBlueNoteSprite = iidxLeftBlue;
+            noteMgr.iidxRightRedNoteSprite = iidxRightRed;
+
+            // Static SideTracks behind ActiveGearFrame
             Transform sideTracks = playfield.transform.Find("SideTracks");
             if (sideTracks != null) Object.DestroyImmediate(sideTracks.gameObject);
             var stObj = new GameObject("SideTracks");
             stObj.transform.SetParent(playfield.transform, false);
 
-            CreateSideTrack("LeftSideTrack", stObj.transform, squareSprite, laneXs[0], new Color(0.937f, 0.267f, 0.267f, 0.11f));
-            CreateSideTrack("RightSideTrack", stObj.transform, squareSprite, laneXs[5], new Color(0.231f, 0.510f, 0.965f, 0.11f));
+            noteMgr.leftSideTrackRenderer = CreateSideTrack("LeftSideTrack", stObj.transform, squareSprite, laneXs[0], new Color(0.937f, 0.267f, 0.267f, 0.18f));
+            noteMgr.rightSideTrackRenderer = CreateSideTrack("RightSideTrack", stObj.transform, squareSprite, laneXs[5], new Color(0.231f, 0.510f, 0.965f, 0.18f));
 
             // Ensure 6 Lanes (Lane_0 ~ Lane_5) under Lanes
             Transform lanesParent = playfield.transform.Find("Lanes");
@@ -430,14 +581,23 @@ public static class MinimalDarkProUISetup
         Color colGood  = new Color(0.980f, 0.800f, 0.082f, 1f); // #FACC15
         Color colMiss  = new Color(0.973f, 0.443f, 0.443f, 1f); // #F87171
 
-        // ==================== 1. LEFT DOCKED STATS CARD (outside 6-lane track) ====================
-        var leftCard = MakePanel("LeftDockedCard", canvas.transform, ColHudCard);
+        // ==================== 1. LEFT DOCKED STATS CARD (Frosted Glass Frame) ====================
+        var leftCard = MakePanel("LeftDockedCard", canvas.transform, glassFrame != null ? Color.white : ColHudCard);
+        if (glassFrame != null)
+        {
+            var lImg = leftCard.GetComponent<Image>();
+            lImg.sprite = glassFrame;
+            lImg.type = Image.Type.Sliced;
+        }
+        else
+        {
+            AddHairlineOutline(leftCard, ColBorder, 1.5f);
+        }
         var lcRt = leftCard.GetComponent<RectTransform>();
         lcRt.anchorMin = new Vector2(0.5f, 0.5f); lcRt.anchorMax = new Vector2(0.5f, 0.5f);
         lcRt.pivot = new Vector2(1f, 0.5f);
         lcRt.anchoredPosition = new Vector2(-515, 0);
         lcRt.sizeDelta = new Vector2(260, 444);
-        AddHairlineOutline(leftCard, ColBorder, 1.5f);
 
         var leftInner = new GameObject("Inner", typeof(RectTransform), typeof(VerticalLayoutGroup));
         leftInner.transform.SetParent(leftCard.transform, false);
@@ -497,13 +657,22 @@ public static class MinimalDarkProUISetup
         var charWeak   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/character_weak.png");
         var charLaugh  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprite/character_laugh.png");
 
-        var charCard = MakePanel("RightCharacterCard", canvas.transform, ColHudCard);
+        var charCard = MakePanel("RightCharacterCard", canvas.transform, glassFrame != null ? Color.white : ColHudCard);
+        if (glassFrame != null)
+        {
+            var cImg = charCard.GetComponent<Image>();
+            cImg.sprite = glassFrame;
+            cImg.type = Image.Type.Sliced;
+        }
+        else
+        {
+            AddHairlineOutline(charCard, ColBorder, 1.5f);
+        }
         var ccRt = charCard.GetComponent<RectTransform>();
         ccRt.anchorMin = new Vector2(0.5f, 0.5f); ccRt.anchorMax = new Vector2(0.5f, 0.5f);
         ccRt.pivot = new Vector2(0f, 0.5f);
         ccRt.anchoredPosition = new Vector2(515, 0);
         ccRt.sizeDelta = new Vector2(260, 260);
-        AddHairlineOutline(charCard, ColBorder, 1.5f);
 
         var portraitGo = new GameObject("CharacterPortrait", typeof(RectTransform), typeof(Image));
         portraitGo.transform.SetParent(charCard.transform, false);
@@ -537,7 +706,14 @@ public static class MinimalDarkProUISetup
         jRt.anchoredPosition = new Vector2(0, 12);
         jRt.sizeDelta = new Vector2(400, 56);
 
+        // Ensure EventSystem exists in PlayScene for Pause/Result button clicks
+        if (Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+        {
+            new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
+        }
+
         // Wire NoteManager
+        noteMgr.uiFont = font;
         noteMgr.hudSongTitleText = null;
         noteMgr.hudScoreText = hudScore;
         noteMgr.hudAccuracyText = hudAcc;
@@ -554,6 +730,8 @@ public static class MinimalDarkProUISetup
         noteMgr.hudSpeedText = hudSpeed;
         noteMgr.hudShiftStateText = null;
         noteMgr.characterPortraitImage = portraitImg;
+        noteMgr.leftDockedCardImage = leftCard.GetComponent<Image>();
+        noteMgr.rightCharacterCardImage = charCard.GetComponent<Image>();
         noteMgr.mikuNormalSprite = charNormal;
         noteMgr.mikuWeakSprite = charWeak;
         noteMgr.mikuLaughSprite = charLaugh;
@@ -567,19 +745,29 @@ public static class MinimalDarkProUISetup
         Debug.Log("[MinimalDarkProUISetup] PlayScene updated to 4+2 Shift Gear UI!");
     }
 
-    private static void EnsureSpriteImport(string assetPath)
+    private static void EnsureSpriteImport(string assetPath, Vector4? sliceBorder = null)
     {
         var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
-        if (importer != null && importer.textureType != TextureImporterType.Sprite)
+        if (importer != null)
         {
-            importer.textureType = TextureImporterType.Sprite;
-            importer.spriteImportMode = SpriteImportMode.Single;
-            importer.spritePixelsPerUnit = 100f;
-            importer.SaveAndReimport();
+            bool dirty = false;
+            if (importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = 100f;
+                dirty = true;
+            }
+            if (sliceBorder.HasValue && importer.spriteBorder != sliceBorder.Value)
+            {
+                importer.spriteBorder = sliceBorder.Value;
+                dirty = true;
+            }
+            if (dirty) importer.SaveAndReimport();
         }
     }
 
-    private static void CreateSideTrack(string name, Transform parent, Sprite sprite, float xPos, Color color)
+    private static SpriteRenderer CreateSideTrack(string name, Transform parent, Sprite sprite, float xPos, Color color)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -589,6 +777,7 @@ public static class MinimalDarkProUISetup
         sr.sprite = sprite;
         sr.color = color;
         sr.sortingOrder = -2;
+        return sr;
     }
 
     private static TextMeshProUGUI MakeStatRow(string name, Transform parent, TMP_FontAsset font, string label, Color labelColor)

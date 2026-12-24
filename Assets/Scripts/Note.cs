@@ -120,7 +120,7 @@ public class Note : MonoBehaviour
     {
         if (AudioManager.Instance == null || !AudioManager.Instance.IsPlaying) return;
 
-        double songTime = AudioManager.Instance.SongTime;
+        double songTime = AudioManager.Instance.EffectiveSongTime;
 
         if (IsLongNote && IsHolding)
         {
